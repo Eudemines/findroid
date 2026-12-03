@@ -17,6 +17,7 @@ import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.jdtech.jellyfin.models.DanmuComment
 import dev.jdtech.jellyfin.models.FindroidSegment
 import dev.jdtech.jellyfin.models.FindroidSegmentType
 import dev.jdtech.jellyfin.player.core.domain.models.PlayerChapter
@@ -25,6 +26,7 @@ import dev.jdtech.jellyfin.player.core.domain.models.Trickplay
 import dev.jdtech.jellyfin.player.local.R
 import dev.jdtech.jellyfin.player.local.domain.PlaylistManager
 import dev.jdtech.jellyfin.player.local.mpv.MPVPlayer
+import dev.jdtech.jellyfin.repository.DanmuRepository
 import dev.jdtech.jellyfin.repository.JellyfinRepository
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
 import dev.jdtech.jellyfin.settings.domain.Constants
@@ -52,6 +54,7 @@ constructor(
     private val application: Application,
     private val playlistManager: PlaylistManager,
     private val repository: JellyfinRepository,
+    private val danmuRepository: DanmuRepository,
     private val appPreferences: AppPreferences,
     private val savedStateHandle: SavedStateHandle,
 ) : ViewModel(), Player.Listener {
@@ -66,6 +69,8 @@ constructor(
                 currentTrickplay = null,
                 currentChapters = emptyList(),
                 fileLoaded = false,
+                danmuComments = emptyList(),
+                danmuEnabled = true,
             ),
         )
     val uiState = _uiState.asStateFlow()
@@ -80,6 +85,8 @@ constructor(
         val currentTrickplay: Trickplay?,
         val currentChapters: List<PlayerChapter>,
         val fileLoaded: Boolean,
+        val danmuComments: List<DanmuComment> = emptyList(),
+        val danmuEnabled: Boolean = true,
     )
 
     private var items: MutableList<PlayerItem> = mutableListOf()
@@ -103,6 +110,9 @@ constructor(
     var isInPictureInPictureMode: Boolean = false
 
     init {
+        _uiState.update {
+            it.copy(danmuEnabled = appPreferences.getValue(appPreferences.playerDanmu))
+        }
         segmentsSkipButton = appPreferences.getValue(appPreferences.playerMediaSegmentsSkipButton)
         segmentsSkipButtonTypes =
             appPreferences.getValue(appPreferences.playerMediaSegmentsSkipButtonType)
@@ -364,10 +374,13 @@ constructor(
                                 currentSegment = null,
                                 currentChapters = item.chapters,
                                 fileLoaded = false,
+                                danmuComments = emptyList(),
                             )
                         }
 
                         repository.postPlaybackStart(item.itemId)
+
+                        loadDanmu(item.itemId)
 
                         if (segmentsSkipButton || segmentsAutoSkip) {
                             getSegments(item.itemId)
@@ -487,6 +500,25 @@ constructor(
     fun selectSpeed(speed: Float) {
         player.setPlaybackSpeed(speed)
         playbackSpeed = speed
+    }
+
+    private fun loadDanmu(itemId: UUID) {
+        if (!appPreferences.getValue(appPreferences.playerDanmu)) return
+        if (appPreferences.getValue(appPreferences.offlineMode)) return
+
+        viewModelScope.launch {
+            val comments =
+                try {
+                    danmuRepository.getDanmuComments(itemId)
+                } catch (e: Exception) {
+                    Timber.e(e, "Failed to load danmu for $itemId")
+                    emptyList()
+                }
+            // Ignore results from an item that is no longer playing.
+            if (player.currentMediaItem?.mediaId == itemId.toString() && comments.isNotEmpty()) {
+                _uiState.update { it.copy(danmuComments = comments) }
+            }
+        }
     }
 
     private suspend fun getSegments(itemId: UUID) {

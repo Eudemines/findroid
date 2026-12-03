@@ -44,6 +44,7 @@ import androidx.tv.material3.Glow
 import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import dev.jdtech.jellyfin.core.R
+import dev.jdtech.jellyfin.core.danmu.DanmuOverlay
 import dev.jdtech.jellyfin.player.core.domain.models.Track
 import dev.jdtech.jellyfin.player.local.presentation.PlayerViewModel
 import dev.jdtech.jellyfin.presentation.theme.spacings
@@ -201,6 +202,12 @@ fun PlayerScreen(
                     else -> Unit
                 }
             },
+            modifier = Modifier.fillMaxSize(),
+        )
+        DanmuOverlay(
+            comments = uiState.danmuComments,
+            positionProvider = { viewModel.player.currentPosition },
+            enabled = uiState.danmuEnabled,
             modifier = Modifier.fillMaxSize(),
         )
         val focusRequester = remember { FocusRequester() }

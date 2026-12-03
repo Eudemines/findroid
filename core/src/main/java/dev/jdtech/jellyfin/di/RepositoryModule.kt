@@ -7,6 +7,8 @@ import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import dev.jdtech.jellyfin.api.JellyfinApi
 import dev.jdtech.jellyfin.database.ServerDatabaseDao
+import dev.jdtech.jellyfin.repository.DanmuRepository
+import dev.jdtech.jellyfin.repository.DanmuRepositoryImpl
 import dev.jdtech.jellyfin.repository.JellyfinRepository
 import dev.jdtech.jellyfin.repository.JellyfinRepositoryImpl
 import dev.jdtech.jellyfin.repository.JellyfinRepositoryOfflineImpl
@@ -45,6 +47,11 @@ object RepositoryModule {
             appPreferences,
         )
     }
+
+    @Singleton
+    @Provides
+    fun provideDanmuRepository(jellyfinApi: JellyfinApi): DanmuRepository =
+        DanmuRepositoryImpl(jellyfinApi)
 
     @Provides
     fun provideJellyfinRepository(
