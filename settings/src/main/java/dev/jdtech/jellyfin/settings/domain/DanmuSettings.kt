@@ -3,8 +3,8 @@ package dev.jdtech.jellyfin.settings.domain
 /** 用户可调整的弹幕播放设置，由播放器与设置面板共用。 */
 data class DanmuSettings(
     val enabled: Boolean = true,
-    /** 应用于 XML 中声明字号的缩放倍率。 */
-    val fontSizeScale: Float = 1f,
+    /** 全局统一的弹幕字号倍率，默认取最小值。 */
+    val fontSizeScale: Float = MIN_FONT_SCALE,
     /** 滚动速度倍率，数值越大越快。 */
     val speedScale: Float = 1f,
     /** 叠加到每条弹幕时间戳上的秒数，用于让弹幕提前或延后出现。 */

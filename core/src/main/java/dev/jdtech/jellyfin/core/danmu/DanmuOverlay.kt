@@ -24,6 +24,8 @@ import kotlin.math.max
 private const val SCROLL_DURATION_SECONDS = 8f
 private const val FIXED_DURATION_SECONDS = 4f
 private const val LANE_HEIGHT_DP = 36f
+/** B 站标准字号，作为全局统一字号的基准。 */
+private const val BASE_FONT_SIZE = 25f
 private const val MIN_LANES = 12
 private const val MAX_LANES = 28
 
@@ -171,7 +173,8 @@ private fun prepareComments(
     for (comment in comments.sortedBy { it.time }) {
         if (settings.isBlocked(comment.text)) continue
 
-        val fontSize = (comment.fontSize * density * settings.fontSizeScale).coerceIn(10f, 96f)
+        // 字号由播放器的全局设置统一决定，不再跟随每条弹幕在 XML 中声明的字号。
+        val fontSize = (BASE_FONT_SIZE * density * settings.fontSizeScale).coerceIn(10f, 96f)
         paint.textSize = fontSize
         val textWidth = paint.measureText(comment.text).coerceAtLeast(1f)
 

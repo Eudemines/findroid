@@ -29,7 +29,8 @@ class AppPreferences @Inject constructor(val sharedPreferences: SharedPreference
     val playerBackend = Preference("pref_player_backend", "exoplayer")
     val playerBrightness = Preference("pref_player_brightness", -1.0f)
     val playerDanmu = Preference("pref_player_danmu", true)
-    val playerDanmuFontSize = Preference("pref_player_danmu_font_size", 1.0f)
+    val playerDanmuFontSize =
+        Preference("pref_player_danmu_font_size", DanmuSettings.MIN_FONT_SCALE)
     val playerDanmuSpeed = Preference("pref_player_danmu_speed", 1.0f)
     val playerDanmuTimeOffset = Preference("pref_player_danmu_time_offset", 0.0f)
     val playerDanmuBlockedWords = Preference("pref_player_danmu_blocked_words", emptySet<String>())

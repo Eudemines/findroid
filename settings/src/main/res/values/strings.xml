@@ -29,8 +29,6 @@
     <string name="pref_player_mpv_ao">Audio output</string>
     <string name="pref_player_trickplay">Trickplay</string>
     <string name="pref_player_trickplay_summary">Display preview images while scrubbing</string>
-    <string name="pref_player_danmu">Danmu</string>
-    <string name="pref_player_danmu_summary">Show same-named XML danmu files from the Jellyfin server</string>
     <string name="pref_player_chapter_markers">Chapter markers</string>
     <string name="pref_player_chapter_markers_summary">Display chapter markers on the timebar</string>
     <string name="pref_player_gestures_seek_trickplay">Trickplay on seek gesture</string>

@@ -627,18 +627,6 @@ class SettingsViewModel @Inject constructor(private val appPreferences: AppPrefe
                                             ),
                                     ),
                                     PreferenceGroup(
-                                        nameStringResource = R.string.pref_player_danmu,
-                                        preferences =
-                                            listOf(
-                                                PreferenceSwitch(
-                                                    nameStringResource = R.string.pref_player_danmu,
-                                                    descriptionStringRes =
-                                                        R.string.pref_player_danmu_summary,
-                                                    backendPreference = appPreferences.playerDanmu,
-                                                ),
-                                            ),
-                                    ),
-                                    PreferenceGroup(
                                         nameStringResource = R.string.picture_in_picture,
                                         preferences =
                                             listOf(
