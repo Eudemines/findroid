@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose.compiler)
@@ -8,6 +10,15 @@ plugins {
 }
 
 java { toolchain { languageVersion = Versions.JAVA } }
+
+// 签名信息放在项目根目录的 keystore.properties 中，该文件已加入 .gitignore。
+val keystorePropertiesFile = rootProject.file("keystore.properties")
+val keystoreProperties =
+    Properties().apply {
+        if (keystorePropertiesFile.exists()) {
+            keystorePropertiesFile.inputStream().use { load(it) }
+        }
+    }
 
 android {
     namespace = "dev.jdtech.jellyfin"
@@ -24,9 +35,18 @@ android {
         versionName = Versions.APP_NAME
     }
 
+    val releaseSigningConfig =
+        signingConfigs.create("release") {
+            storeFile = rootProject.file(keystoreProperties.getProperty("storeFile", ""))
+            storePassword = keystoreProperties.getProperty("storePassword", "")
+            keyAlias = keystoreProperties.getProperty("keyAlias", "")
+            keyPassword = keystoreProperties.getProperty("keyPassword", "")
+        }
+
     buildTypes {
         named("debug") { applicationIdSuffix = ".debug" }
         named("release") {
+            signingConfig = releaseSigningConfig
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
