@@ -6,9 +6,11 @@ import dev.jdtech.jellyfin.models.FindroidChapter
 import dev.jdtech.jellyfin.models.FindroidEpisode
 import dev.jdtech.jellyfin.models.FindroidItem
 import dev.jdtech.jellyfin.models.FindroidMovie
+import dev.jdtech.jellyfin.models.FindroidSource
 import dev.jdtech.jellyfin.models.FindroidSourceType
 import dev.jdtech.jellyfin.models.FindroidSources
 import dev.jdtech.jellyfin.player.core.domain.models.ExternalSubtitle
+import dev.jdtech.jellyfin.player.core.domain.models.PlaybackInfo
 import dev.jdtech.jellyfin.player.core.domain.models.PlayerChapter
 import dev.jdtech.jellyfin.player.core.domain.models.PlayerItem
 import dev.jdtech.jellyfin.player.core.domain.models.TrickplayInfo
@@ -262,6 +264,51 @@ class PlaylistManager @Inject internal constructor(private val repository: Jelly
             externalSubtitles = externalSubtitles,
             chapters = chapters.toPlayerChapters(),
             trickplayInfo = trickplayInfo,
+            playbackInfo = mediaSource.toPlaybackInfo(),
+        )
+    }
+
+    /** 把 Jellyfin 返回的媒体源信息整理成播放信息面板可直接展示的数据。 */
+    private fun FindroidSource.toPlaybackInfo(): PlaybackInfo {
+        val video = mediaStreams.firstOrNull {
+            it.type == MediaStreamType.VIDEO && !it.isExternal
+        }
+        val audio = mediaStreams.firstOrNull {
+            it.type == MediaStreamType.AUDIO && !it.isExternal
+        }
+        val subtitles =
+            mediaStreams
+                .filter { it.type == MediaStreamType.SUBTITLE }
+                .map { it.displayTitle?.takeIf { title -> title.isNotBlank() } ?: it.language }
+                .filter { it.isNotBlank() }
+        val urlSuggestsTranscoding =
+            path.contains("Static=false", ignoreCase = true) ||
+                path.contains("transcode", ignoreCase = true)
+        return PlaybackInfo(
+            sourceName = name.ifBlank { path.substringAfterLast('/') },
+            container = container.ifBlank { path.substringAfterLast('.', "") },
+            protocol = protocol.ifBlank { "HTTP" },
+            fileSize = size,
+            sourceBitrate = bitrate,
+            isTranscoding =
+                !supportsDirectPlay || !transcodingUrl.isNullOrBlank() || urlSuggestsTranscoding,
+            videoCodec = video?.codec.orEmpty(),
+            videoProfile = video?.profile.orEmpty(),
+            videoResolution =
+                if (video != null && video.width != null && video.height != null) {
+                    "${video.width}×${video.height}"
+                } else {
+                    ""
+                },
+            videoFrameRate = video?.frameRate?.let { "%.2f".format(it) }.orEmpty(),
+            videoBitrate = video?.bitrate ?: 0L,
+            videoHdr = video?.videoDoViTitle ?: video?.videoRangeType?.name.orEmpty(),
+            audioCodec = audio?.codec.orEmpty(),
+            audioChannels = audio?.channelLayout ?: audio?.channels?.let { "$it ch" }.orEmpty(),
+            audioSampleRate = audio?.sampleRate?.let { "${it / 1000} kHz" }.orEmpty(),
+            audioLanguage = audio?.language.orEmpty(),
+            audioBitrate = audio?.bitrate ?: 0L,
+            subtitleLanguages = subtitles,
         )
     }
 

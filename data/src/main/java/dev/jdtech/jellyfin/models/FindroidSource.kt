@@ -15,6 +15,16 @@ data class FindroidSource(
     val size: Long,
     val mediaStreams: List<FindroidMediaStream>,
     val downloadId: Long? = null,
+    /** 服务器报告的媒体源总码率（bps），0 表示未知。 */
+    val bitrate: Long = 0,
+    /** 容器格式，如 mkv、mp4。 */
+    val container: String = "",
+    /** 服务器是否允许直连播放。 */
+    val supportsDirectPlay: Boolean = true,
+    /** 非空表示服务器为该媒体源准备了转码地址。 */
+    val transcodingUrl: String? = null,
+    /** 媒体协议名称，如 FILE、HTTP。 */
+    val protocol: String = "",
 )
 
 suspend fun MediaSourceInfo.toFindroidSource(
@@ -42,6 +52,11 @@ suspend fun MediaSourceInfo.toFindroidSource(
         size = size ?: 0,
         mediaStreams =
             mediaStreams?.map { it.toFindroidMediaStream(jellyfinRepository) } ?: emptyList(),
+        bitrate = bitrate?.toLong() ?: 0L,
+        container = container.orEmpty(),
+        supportsDirectPlay = supportsDirectPlay,
+        transcodingUrl = transcodingUrl,
+        protocol = protocol.name,
     )
 }
 

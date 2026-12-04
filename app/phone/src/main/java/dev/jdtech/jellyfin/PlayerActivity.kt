@@ -40,6 +40,7 @@ import androidx.media3.ui.PlayerView
 import dagger.hilt.android.AndroidEntryPoint
 import dev.jdtech.jellyfin.core.danmu.DanmuOverlay
 import dev.jdtech.jellyfin.core.danmu.DanmuSettingsDialog
+import dev.jdtech.jellyfin.core.playback.PlaybackInfoPanel
 import dev.jdtech.jellyfin.databinding.ActivityPlayerBinding
 import dev.jdtech.jellyfin.player.local.presentation.PlayerEvents
 import dev.jdtech.jellyfin.player.local.presentation.PlayerViewModel
@@ -121,6 +122,21 @@ class PlayerActivity : BasePlayerActivity() {
                     onDismiss = { viewModel.setDanmuSettingsVisible(false) },
                 )
             }
+            uiState.playbackInfo?.let { playbackInfo ->
+                if (uiState.playbackInfoVisible) {
+                    PlaybackInfoPanel(
+                        info = playbackInfo,
+                        token = uiState.playbackInfoToken,
+                        positionProvider = { viewModel.player.currentPosition },
+                        durationProvider = { viewModel.player.duration },
+                        bitrateProvider = { viewModel.getCurrentBitrate() },
+                        bufferedProvider = { viewModel.getBufferedPercentage() },
+                        backendProvider = { viewModel.getBackendName() },
+                        onDismiss = { viewModel.dismissPlaybackInfo() },
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+            }
         }
 
         binding.playerView.setControllerVisibilityListener(
@@ -162,6 +178,8 @@ class PlayerActivity : BasePlayerActivity() {
         val pipButton = binding.playerView.findViewById<ImageButton>(R.id.btn_pip)
         val lockButton = binding.playerView.findViewById<ImageButton>(R.id.btn_lockview)
         val danmuButton = binding.playerView.findViewById<ImageButton>(R.id.btn_danmu_settings)
+        val playbackInfoButton =
+            binding.playerView.findViewById<ImageButton>(R.id.btn_playback_info)
         val unlockButton = binding.playerView.findViewById<ImageButton>(R.id.btn_unlock)
 
         lifecycleScope.launch {
@@ -234,6 +252,8 @@ class PlayerActivity : BasePlayerActivity() {
                                 speedButton.imageAlpha = 255
                                 danmuButton.isEnabled = true
                                 danmuButton.imageAlpha = 255
+                                playbackInfoButton.isEnabled = true
+                                playbackInfoButton.imageAlpha = 255
                                 pipButton.isEnabled = true
                                 pipButton.imageAlpha = 255
                             }
@@ -300,6 +320,9 @@ class PlayerActivity : BasePlayerActivity() {
         danmuButton.isEnabled = false
         danmuButton.imageAlpha = 75
 
+        playbackInfoButton.isEnabled = false
+        playbackInfoButton.imageAlpha = 75
+
         if (isPipSupported) {
             pipButton.isEnabled = false
             pipButton.imageAlpha = 75
@@ -342,6 +365,8 @@ class PlayerActivity : BasePlayerActivity() {
         }
 
         danmuButton.setOnClickListener { viewModel.setDanmuSettingsVisible(true) }
+
+        playbackInfoButton.setOnClickListener { viewModel.togglePlaybackInfo() }
 
         pipButton.setOnClickListener { pictureInPicture() }
 

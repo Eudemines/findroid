@@ -18,6 +18,16 @@ data class FindroidMediaStream(
     val height: Int?,
     val width: Int?,
     val videoDoViTitle: String?,
+    /** 该流的码率（bps），0 表示未知。 */
+    val bitrate: Long = 0,
+    val frameRate: Float? = null,
+    val sampleRate: Int? = null,
+    val channels: Int? = null,
+    val profile: String? = null,
+    val colorPrimaries: String? = null,
+    val colorTransfer: String? = null,
+    val colorSpace: String? = null,
+    val bitDepth: Int? = null,
 )
 
 fun MediaStream.toFindroidMediaStream(jellyfinRepository: JellyfinRepository): FindroidMediaStream {
@@ -34,6 +44,15 @@ fun MediaStream.toFindroidMediaStream(jellyfinRepository: JellyfinRepository): F
         height = height,
         width = width,
         videoDoViTitle = videoDoViTitle,
+        bitrate = bitRate?.toLong() ?: 0L,
+        frameRate = averageFrameRate ?: realFrameRate ?: referenceFrameRate,
+        sampleRate = sampleRate,
+        channels = channels,
+        profile = profile,
+        colorPrimaries = colorPrimaries,
+        colorTransfer = colorTransfer,
+        colorSpace = colorSpace,
+        bitDepth = bitDepth,
     )
 }
 

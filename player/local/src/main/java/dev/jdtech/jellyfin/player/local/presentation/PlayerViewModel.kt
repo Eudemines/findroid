@@ -20,6 +20,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.jdtech.jellyfin.models.DanmuComment
 import dev.jdtech.jellyfin.models.FindroidSegment
 import dev.jdtech.jellyfin.models.FindroidSegmentType
+import dev.jdtech.jellyfin.player.core.domain.models.PlaybackInfo
 import dev.jdtech.jellyfin.player.core.domain.models.PlayerChapter
 import dev.jdtech.jellyfin.player.core.domain.models.PlayerItem
 import dev.jdtech.jellyfin.player.core.domain.models.Trickplay
@@ -89,6 +90,10 @@ constructor(
         val danmuComments: List<DanmuComment> = emptyList(),
         val danmuSettings: DanmuSettings = DanmuSettings(),
         val danmuSettingsVisible: Boolean = false,
+        val playbackInfo: PlaybackInfo? = null,
+        val playbackInfoVisible: Boolean = false,
+        /** 每次打开播放信息面板时递增，用于重置 30 秒自动关闭计时。 */
+        val playbackInfoToken: Int = 0,
     )
 
     private var items: MutableList<PlayerItem> = mutableListOf()
@@ -375,6 +380,9 @@ constructor(
                                 currentChapters = item.chapters,
                                 fileLoaded = false,
                                 danmuComments = emptyList(),
+                                playbackInfo = item.playbackInfo,
+                                playbackInfoVisible = false,
+                                playbackInfoToken = it.playbackInfoToken + 1,
                             )
                         }
 
@@ -510,6 +518,40 @@ constructor(
     fun setDanmuSettingsVisible(visible: Boolean) {
         _uiState.update { it.copy(danmuSettingsVisible = visible) }
     }
+
+    /** 切换播放信息面板的显示状态，并重置自动关闭计时。 */
+    fun togglePlaybackInfo() {
+        _uiState.update {
+            it.copy(
+                playbackInfoVisible = !it.playbackInfoVisible,
+                playbackInfoToken = it.playbackInfoToken + 1,
+            )
+        }
+    }
+
+    fun dismissPlaybackInfo() {
+        _uiState.update { it.copy(playbackInfoVisible = false) }
+    }
+
+    /** 当前实际选中的视频轨码率；媒体3 无法提供时回退到服务器报告的媒体源码率。 */
+    fun getCurrentBitrate(): Long {
+        var bitrate = 0L
+        player.currentTracks.groups.forEach { group ->
+            if (group.type == C.TRACK_TYPE_VIDEO) {
+                for (index in 0 until group.length) {
+                    if (group.isSelected) {
+                        val formatBitrate = group.getTrackFormat(index).bitrate
+                        if (formatBitrate > 0) bitrate += formatBitrate.toLong()
+                    }
+                }
+            }
+        }
+        return if (bitrate > 0L) bitrate else _uiState.value.playbackInfo?.sourceBitrate ?: 0L
+    }
+
+    fun getBufferedPercentage(): Int = player.bufferedPercentage
+
+    fun getBackendName(): String = if (player is MPVPlayer) "mpv" else "ExoPlayer"
 
     private fun loadDanmu(itemId: UUID) {
         if (!_uiState.value.danmuSettings.enabled) return

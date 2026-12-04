@@ -46,6 +46,7 @@ import androidx.tv.material3.MaterialTheme
 import dev.jdtech.jellyfin.core.R
 import dev.jdtech.jellyfin.core.danmu.DanmuOverlay
 import dev.jdtech.jellyfin.core.danmu.DanmuSettingsDialog
+import dev.jdtech.jellyfin.core.playback.PlaybackInfoPanel
 import dev.jdtech.jellyfin.player.core.domain.models.Track
 import dev.jdtech.jellyfin.player.local.presentation.PlayerViewModel
 import dev.jdtech.jellyfin.presentation.theme.spacings
@@ -218,6 +219,21 @@ fun PlayerScreen(
                 onDismiss = { viewModel.setDanmuSettingsVisible(false) },
             )
         }
+        uiState.playbackInfo?.let { playbackInfo ->
+            if (uiState.playbackInfoVisible) {
+                PlaybackInfoPanel(
+                    info = playbackInfo,
+                    token = uiState.playbackInfoToken,
+                    positionProvider = { viewModel.player.currentPosition },
+                    durationProvider = { viewModel.player.duration },
+                    bitrateProvider = { viewModel.getCurrentBitrate() },
+                    bufferedProvider = { viewModel.getBufferedPercentage() },
+                    backendProvider = { viewModel.getBackendName() },
+                    onDismiss = { viewModel.dismissPlaybackInfo() },
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+        }
         val focusRequester = remember { FocusRequester() }
         VideoPlayerOverlay(
             modifier = Modifier.align(Alignment.BottomCenter),
@@ -233,6 +249,7 @@ fun PlayerScreen(
                     state = videoPlayerState,
                     focusRequester = focusRequester,
                     onDanmuSettingsClick = { viewModel.setDanmuSettingsVisible(true) },
+                    onPlaybackInfoClick = { viewModel.togglePlaybackInfo() },
                     // navigator = navigator,
                 )
             },
@@ -250,6 +267,7 @@ fun VideoPlayerControls(
     state: VideoPlayerState,
     focusRequester: FocusRequester,
     onDanmuSettingsClick: () -> Unit,
+    onPlaybackInfoClick: () -> Unit,
     // navigator: DestinationsNavigator,
 ) {
     val onPlayPauseToggle = { shouldPlay: Boolean ->
@@ -300,6 +318,12 @@ fun VideoPlayerControls(
                     state = state,
                     isPlaying = isPlaying,
                     onClick = onDanmuSettingsClick,
+                )
+                VideoPlayerMediaButton(
+                    icon = painterResource(id = R.drawable.ic_info),
+                    state = state,
+                    isPlaying = isPlaying,
+                    onClick = onPlaybackInfoClick,
                 )
             }
         },
