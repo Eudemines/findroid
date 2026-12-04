@@ -45,6 +45,7 @@ import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import dev.jdtech.jellyfin.core.R
 import dev.jdtech.jellyfin.core.danmu.DanmuOverlay
+import dev.jdtech.jellyfin.core.danmu.DanmuSettingsDialog
 import dev.jdtech.jellyfin.player.core.domain.models.Track
 import dev.jdtech.jellyfin.player.local.presentation.PlayerViewModel
 import dev.jdtech.jellyfin.presentation.theme.spacings
@@ -207,9 +208,16 @@ fun PlayerScreen(
         DanmuOverlay(
             comments = uiState.danmuComments,
             positionProvider = { viewModel.player.currentPosition },
-            enabled = uiState.danmuEnabled,
+            settings = uiState.danmuSettings,
             modifier = Modifier.fillMaxSize(),
         )
+        if (uiState.danmuSettingsVisible) {
+            DanmuSettingsDialog(
+                settings = uiState.danmuSettings,
+                onSettingsChange = { viewModel.updateDanmuSettings(it) },
+                onDismiss = { viewModel.setDanmuSettingsVisible(false) },
+            )
+        }
         val focusRequester = remember { FocusRequester() }
         VideoPlayerOverlay(
             modifier = Modifier.align(Alignment.BottomCenter),
@@ -224,6 +232,7 @@ fun PlayerScreen(
                     player = viewModel.player,
                     state = videoPlayerState,
                     focusRequester = focusRequester,
+                    onDanmuSettingsClick = { viewModel.setDanmuSettingsVisible(true) },
                     // navigator = navigator,
                 )
             },
@@ -240,6 +249,7 @@ fun VideoPlayerControls(
     player: Player,
     state: VideoPlayerState,
     focusRequester: FocusRequester,
+    onDanmuSettingsClick: () -> Unit,
     // navigator: DestinationsNavigator,
 ) {
     val onPlayPauseToggle = { shouldPlay: Boolean ->
@@ -284,6 +294,12 @@ fun VideoPlayerControls(
                         // navigator.navigate(VideoPlayerTrackSelectorDialogDestination(C.TRACK_TYPE_TEXT,
                         // tracks))
                     },
+                )
+                VideoPlayerMediaButton(
+                    icon = painterResource(id = R.drawable.ic_danmu),
+                    state = state,
+                    isPlaying = isPlaying,
+                    onClick = onDanmuSettingsClick,
                 )
             }
         },

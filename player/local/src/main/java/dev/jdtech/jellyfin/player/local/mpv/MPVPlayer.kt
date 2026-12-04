@@ -4,6 +4,7 @@ import android.content.Context
 import android.media.AudioManager
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.view.Surface
 import android.view.SurfaceHolder
 import android.view.SurfaceView
@@ -280,7 +281,9 @@ private constructor(
                 Property("paused-for-cache", MpvFormat.MPV_FORMAT_FLAG),
                 Property("eof-reached", MpvFormat.MPV_FORMAT_FLAG),
                 Property("seekable", MpvFormat.MPV_FORMAT_FLAG),
-                Property("time-pos", MpvFormat.MPV_FORMAT_INT64),
+                // DOUBLE is essential here: INT64 only reports whole seconds, which makes the
+                // danmu overlay jump once per second instead of moving smoothly.
+                Property("time-pos", MpvFormat.MPV_FORMAT_DOUBLE),
                 Property("duration", MpvFormat.MPV_FORMAT_INT64),
                 Property("demuxer-cache-time", MpvFormat.MPV_FORMAT_INT64),
                 Property("speed", MpvFormat.MPV_FORMAT_DOUBLE),
@@ -388,6 +391,8 @@ private constructor(
     private var isSeekable: Boolean = false
     private var currentMediaItemIndex: Int = 0
     private var currentPositionMs: Long? = null
+    /** Monotonic time of the last position report, used to interpolate between mpv callbacks. */
+    private var positionUpdatedAtMs: Long = 0L
     private var currentDurationMs: Long? = null
     private var currentCacheDurationMs: Long? = null
     private var initialCommands = mutableListOf<Array<String>>()
@@ -462,7 +467,7 @@ private constructor(
         handler.post {
             if (released) return@post
             when (property) {
-                "time-pos" -> currentPositionMs = value * C.MILLIS_PER_SECOND
+                "time-pos" -> setCurrentPosition(value * C.MILLIS_PER_SECOND)
                 "duration" -> {
                     val newDuration = value * C.MILLIS_PER_SECOND
                     if (currentDurationMs != newDuration) {
@@ -502,6 +507,7 @@ private constructor(
         handler.post {
             if (released) return@post
             when (property) {
+                "time-pos" -> setCurrentPosition((value * C.MILLIS_PER_SECOND).toLong())
                 "speed" -> {
                     playbackParameters = playbackParameters.withSpeed(value.toFloat())
                     listeners.sendEvent(EVENT_PLAYBACK_PARAMETERS_CHANGED) { listener ->
@@ -900,6 +906,7 @@ private constructor(
         playbackState = STATE_IDLE
         currentPlayWhenReady = false
         currentPositionMs = null
+        positionUpdatedAtMs = 0L
         currentDurationMs = null
         currentCacheDurationMs = null
         currentTracks = Tracks.EMPTY
@@ -1266,7 +1273,26 @@ private constructor(
      * prospective position in milliseconds if the [current timeline][.getCurrentTimeline] is empty.
      */
     override fun getCurrentPosition(): Long {
-        return currentPositionMs ?: C.TIME_UNSET
+        val lastPosition = currentPositionMs ?: return C.TIME_UNSET
+        if (!isPlaying || positionUpdatedAtMs <= 0L) return lastPosition
+
+        // mpv only pushes time-pos at its own cadence. Interpolate with a monotonic clock so
+        // consumers such as the danmu overlay see a smooth position every frame instead of a
+        // value that only jumps when the next callback arrives.
+        val elapsed = SystemClock.elapsedRealtime() - positionUpdatedAtMs
+        if (elapsed <= 0L) return lastPosition
+        val interpolated = lastPosition + (elapsed * playbackParameters.speed).toLong()
+        val duration = currentDurationMs
+        return if (duration != null && duration > 0L) {
+            interpolated.coerceAtMost(duration)
+        } else {
+            interpolated
+        }
+    }
+
+    private fun setCurrentPosition(positionMs: Long) {
+        currentPositionMs = positionMs
+        positionUpdatedAtMs = SystemClock.elapsedRealtime()
     }
 
     /**

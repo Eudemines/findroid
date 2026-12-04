@@ -39,6 +39,7 @@ import androidx.media3.ui.PlayerControlView
 import androidx.media3.ui.PlayerView
 import dagger.hilt.android.AndroidEntryPoint
 import dev.jdtech.jellyfin.core.danmu.DanmuOverlay
+import dev.jdtech.jellyfin.core.danmu.DanmuSettingsDialog
 import dev.jdtech.jellyfin.databinding.ActivityPlayerBinding
 import dev.jdtech.jellyfin.player.local.presentation.PlayerEvents
 import dev.jdtech.jellyfin.player.local.presentation.PlayerViewModel
@@ -110,9 +111,16 @@ class PlayerActivity : BasePlayerActivity() {
             DanmuOverlay(
                 comments = uiState.danmuComments,
                 positionProvider = { viewModel.player.currentPosition },
-                enabled = uiState.danmuEnabled,
+                settings = uiState.danmuSettings,
                 modifier = Modifier.fillMaxSize(),
             )
+            if (uiState.danmuSettingsVisible) {
+                DanmuSettingsDialog(
+                    settings = uiState.danmuSettings,
+                    onSettingsChange = { viewModel.updateDanmuSettings(it) },
+                    onDismiss = { viewModel.setDanmuSettingsVisible(false) },
+                )
+            }
         }
 
         binding.playerView.setControllerVisibilityListener(
@@ -153,6 +161,7 @@ class PlayerActivity : BasePlayerActivity() {
         skipSegmentButton = binding.playerView.findViewById(R.id.btn_skip_segment)
         val pipButton = binding.playerView.findViewById<ImageButton>(R.id.btn_pip)
         val lockButton = binding.playerView.findViewById<ImageButton>(R.id.btn_lockview)
+        val danmuButton = binding.playerView.findViewById<ImageButton>(R.id.btn_danmu_settings)
         val unlockButton = binding.playerView.findViewById<ImageButton>(R.id.btn_unlock)
 
         lifecycleScope.launch {
@@ -223,6 +232,8 @@ class PlayerActivity : BasePlayerActivity() {
                                 subtitleButton.imageAlpha = 255
                                 speedButton.isEnabled = true
                                 speedButton.imageAlpha = 255
+                                danmuButton.isEnabled = true
+                                danmuButton.imageAlpha = 255
                                 pipButton.isEnabled = true
                                 pipButton.imageAlpha = 255
                             }
@@ -286,6 +297,9 @@ class PlayerActivity : BasePlayerActivity() {
         speedButton.isEnabled = false
         speedButton.imageAlpha = 75
 
+        danmuButton.isEnabled = false
+        danmuButton.imageAlpha = 75
+
         if (isPipSupported) {
             pipButton.isEnabled = false
             pipButton.imageAlpha = 75
@@ -326,6 +340,8 @@ class PlayerActivity : BasePlayerActivity() {
             SpeedSelectionDialogFragment(viewModel)
                 .show(supportFragmentManager, "speedselectiondialog")
         }
+
+        danmuButton.setOnClickListener { viewModel.setDanmuSettingsVisible(true) }
 
         pipButton.setOnClickListener { pictureInPicture() }
 

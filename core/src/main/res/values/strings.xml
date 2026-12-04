@@ -109,4 +109,17 @@
     <string name="download_paused">Paused</string>
     <string name="download_downloading">Downloading…</string>
     <string name="download_failed">Failed to download</string>
+    <string name="danmu_settings">Danmu settings</string>
+    <string name="danmu_enable">Enable danmu</string>
+    <string name="danmu_font_size">Font size</string>
+    <string name="danmu_speed">Danmu speed</string>
+    <string name="danmu_time_offset">Time offset</string>
+    <string name="danmu_time_offset_hint">Step 0.5s, range -30s to +30s</string>
+    <string name="danmu_opacity">Opacity</string>
+    <string name="danmu_blocked_words">Blocked words</string>
+    <string name="danmu_add_blocked_word">Add blocked word</string>
+    <string name="danmu_blocked_word_placeholder">Word to hide</string>
+    <string name="danmu_no_blocked_words">No blocked words</string>
+    <string name="danmu_reset">Reset to default</string>
+    <string name="danmu_done">Done</string>
 </resources>

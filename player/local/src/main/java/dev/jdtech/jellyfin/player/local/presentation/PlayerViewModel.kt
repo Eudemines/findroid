@@ -30,6 +30,7 @@ import dev.jdtech.jellyfin.repository.DanmuRepository
 import dev.jdtech.jellyfin.repository.JellyfinRepository
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
 import dev.jdtech.jellyfin.settings.domain.Constants
+import dev.jdtech.jellyfin.settings.domain.DanmuSettings
 import java.util.UUID
 import javax.inject.Inject
 import kotlin.math.ceil
@@ -70,7 +71,7 @@ constructor(
                 currentChapters = emptyList(),
                 fileLoaded = false,
                 danmuComments = emptyList(),
-                danmuEnabled = true,
+                danmuSettings = DanmuSettings(),
             ),
         )
     val uiState = _uiState.asStateFlow()
@@ -86,7 +87,8 @@ constructor(
         val currentChapters: List<PlayerChapter>,
         val fileLoaded: Boolean,
         val danmuComments: List<DanmuComment> = emptyList(),
-        val danmuEnabled: Boolean = true,
+        val danmuSettings: DanmuSettings = DanmuSettings(),
+        val danmuSettingsVisible: Boolean = false,
     )
 
     private var items: MutableList<PlayerItem> = mutableListOf()
@@ -110,9 +112,7 @@ constructor(
     var isInPictureInPictureMode: Boolean = false
 
     init {
-        _uiState.update {
-            it.copy(danmuEnabled = appPreferences.getValue(appPreferences.playerDanmu))
-        }
+        _uiState.update { it.copy(danmuSettings = appPreferences.getDanmuSettings()) }
         segmentsSkipButton = appPreferences.getValue(appPreferences.playerMediaSegmentsSkipButton)
         segmentsSkipButtonTypes =
             appPreferences.getValue(appPreferences.playerMediaSegmentsSkipButtonType)
@@ -502,8 +502,17 @@ constructor(
         playbackSpeed = speed
     }
 
+    fun updateDanmuSettings(settings: DanmuSettings) {
+        appPreferences.setDanmuSettings(settings)
+        _uiState.update { it.copy(danmuSettings = settings) }
+    }
+
+    fun setDanmuSettingsVisible(visible: Boolean) {
+        _uiState.update { it.copy(danmuSettingsVisible = visible) }
+    }
+
     private fun loadDanmu(itemId: UUID) {
-        if (!appPreferences.getValue(appPreferences.playerDanmu)) return
+        if (!_uiState.value.danmuSettings.enabled) return
         if (appPreferences.getValue(appPreferences.offlineMode)) return
 
         viewModelScope.launch {

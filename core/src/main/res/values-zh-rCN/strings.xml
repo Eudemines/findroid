@@ -108,4 +108,17 @@
     <string name="download_paused">已暂停</string>
     <string name="download_downloading">正在下载…</string>
     <string name="download_failed">下载失败</string>
+    <string name="danmu_settings">弹幕设置</string>
+    <string name="danmu_enable">显示弹幕</string>
+    <string name="danmu_font_size">字体大小</string>
+    <string name="danmu_speed">弹幕速度</string>
+    <string name="danmu_time_offset">弹幕时间偏移</string>
+    <string name="danmu_time_offset_hint">每次 0.5 秒，范围 -30 秒至 +30 秒</string>
+    <string name="danmu_opacity">不透明度</string>
+    <string name="danmu_blocked_words">屏蔽词</string>
+    <string name="danmu_add_blocked_word">添加屏蔽词</string>
+    <string name="danmu_blocked_word_placeholder">要屏蔽的词</string>
+    <string name="danmu_no_blocked_words">暂无屏蔽词</string>
+    <string name="danmu_reset">恢复默认</string>
+    <string name="danmu_done">完成</string>
 </resources>
