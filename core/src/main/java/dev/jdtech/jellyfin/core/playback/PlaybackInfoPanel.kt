@@ -17,6 +17,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -27,6 +29,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -57,6 +60,8 @@ fun PlaybackInfoPanel(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    // 折叠状态只影响面板内容，30 秒自动关闭计时不受影响。
+    var expanded by remember { mutableStateOf(true) }
     var snapshot by remember {
         mutableStateOf(
             LiveSnapshot(
@@ -99,119 +104,172 @@ fun PlaybackInfoPanel(
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()).padding(16.dp),
             ) {
-                Text(
-                    text = stringResource(R.string.playback_info),
-                    color = Color.White,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold,
-                )
-                Text(
-                    text = stringResource(R.string.playback_info_hint),
-                    color = Color.White.copy(alpha = 0.55f),
-                    fontSize = 11.sp,
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(R.string.playback_info),
+                            color = Color.White,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Text(
+                            text = stringResource(R.string.playback_info_hint),
+                            color = Color.White.copy(alpha = 0.55f),
+                            fontSize = 11.sp,
+                        )
+                    }
+                    IconButton(onClick = { expanded = !expanded }) {
+                        Icon(
+                            painter =
+                                painterResource(
+                                    id =
+                                        if (expanded) {
+                                            R.drawable.ic_chevron_up
+                                        } else {
+                                            R.drawable.ic_chevron_down
+                                        },
+                                ),
+                            contentDescription =
+                                stringResource(
+                                    if (expanded) {
+                                        R.string.playback_info_collapse
+                                    } else {
+                                        R.string.playback_info_expand
+                                    },
+                                ),
+                            tint = Color.White,
+                        )
+                    }
+                }
                 Spacer(Modifier.height(10.dp))
 
-                SectionTitle(stringResource(R.string.playback_info_play_method))
-                InfoRow(
-                    stringResource(R.string.playback_info_play_method),
-                    if (info.isTranscoding) {
-                        stringResource(R.string.playback_info_transcode)
-                    } else {
-                        stringResource(R.string.playback_info_direct)
-                    },
-                    unknown,
-                )
-                InfoRow(
-                    stringResource(R.string.playback_info_backend),
-                    snapshot.backend,
-                    unknown,
-                )
-                InfoRow(
-                    stringResource(R.string.playback_info_current_bitrate),
-                    formatBitrate(snapshot.bitrate, unknown),
-                    unknown,
-                )
-                InfoRow(
-                    stringResource(R.string.playback_info_buffer),
-                    "${snapshot.buffered}%",
-                    unknown,
-                )
-                InfoRow(
-                    stringResource(R.string.playback_info_progress),
-                    "${formatDuration(snapshot.positionMs)} / ${formatDuration(snapshot.durationMs)}",
-                    unknown,
-                )
+                if (expanded) {
+                    SectionTitle(stringResource(R.string.playback_info_play_method))
+                    InfoRow(
+                        stringResource(R.string.playback_info_play_method),
+                        if (info.isTranscoding) {
+                            stringResource(R.string.playback_info_transcode)
+                        } else {
+                            stringResource(R.string.playback_info_direct)
+                        },
+                        unknown,
+                    )
+                    InfoRow(
+                        stringResource(R.string.playback_info_backend),
+                        snapshot.backend,
+                        unknown,
+                    )
+                    InfoRow(
+                        stringResource(R.string.playback_info_current_bitrate),
+                        formatBitrate(snapshot.bitrate, unknown),
+                        unknown,
+                    )
+                    InfoRow(
+                        stringResource(R.string.playback_info_buffer),
+                        "${snapshot.buffered}%",
+                        unknown,
+                    )
+                    InfoRow(
+                        stringResource(R.string.playback_info_progress),
+                        "${formatDuration(snapshot.positionMs)} / ${formatDuration(snapshot.durationMs)}",
+                        unknown,
+                    )
 
-                SectionTitle(stringResource(R.string.playback_info_source))
-                InfoRow(stringResource(R.string.playback_info_source), info.sourceName, unknown)
-                InfoRow(stringResource(R.string.playback_info_protocol), info.protocol, unknown)
-                InfoRow(stringResource(R.string.playback_info_container), info.container, unknown)
-                InfoRow(
-                    stringResource(R.string.playback_info_size),
-                    formatSize(info.fileSize, unknown),
-                    unknown,
-                )
-                InfoRow(
-                    stringResource(R.string.playback_info_source_bitrate),
-                    formatBitrate(info.sourceBitrate, unknown),
-                    unknown,
-                )
+                    SectionTitle(stringResource(R.string.playback_info_source))
+                    InfoRow(stringResource(R.string.playback_info_source), info.sourceName, unknown)
+                    InfoRow(stringResource(R.string.playback_info_protocol), info.protocol, unknown)
+                    InfoRow(
+                        stringResource(R.string.playback_info_container),
+                        info.container,
+                        unknown,
+                    )
+                    InfoRow(
+                        stringResource(R.string.playback_info_size),
+                        formatSize(info.fileSize, unknown),
+                        unknown,
+                    )
+                    InfoRow(
+                        stringResource(R.string.playback_info_source_bitrate),
+                        formatBitrate(info.sourceBitrate, unknown),
+                        unknown,
+                    )
 
-                SectionTitle(stringResource(R.string.playback_info_video))
-                InfoRow(
-                    stringResource(R.string.playback_info_codec),
-                    listOf(info.videoCodec, info.videoProfile)
-                        .filter { it.isNotBlank() }
-                        .joinToString(" "),
-                    unknown,
-                )
-                InfoRow(
-                    stringResource(R.string.playback_info_resolution),
-                    info.videoResolution,
-                    unknown,
-                )
-                InfoRow(
-                    stringResource(R.string.playback_info_frame_rate),
-                    if (info.videoFrameRate.isBlank()) "" else "${info.videoFrameRate} fps",
-                    unknown,
-                )
-                InfoRow(stringResource(R.string.playback_info_hdr), info.videoHdr, unknown)
-                InfoRow(
-                    stringResource(R.string.playback_info_source_bitrate),
-                    formatBitrate(info.videoBitrate, unknown),
-                    unknown,
-                )
+                    SectionTitle(stringResource(R.string.playback_info_video))
+                    InfoRow(
+                        stringResource(R.string.playback_info_codec),
+                        listOf(info.videoCodec, info.videoProfile)
+                            .filter { it.isNotBlank() }
+                            .joinToString(" "),
+                        unknown,
+                    )
+                    InfoRow(
+                        stringResource(R.string.playback_info_resolution),
+                        info.videoResolution,
+                        unknown,
+                    )
+                    InfoRow(
+                        stringResource(R.string.playback_info_frame_rate),
+                        if (info.videoFrameRate.isBlank()) "" else "${info.videoFrameRate} fps",
+                        unknown,
+                    )
+                    InfoRow(stringResource(R.string.playback_info_hdr), info.videoHdr, unknown)
+                    InfoRow(
+                        stringResource(R.string.playback_info_source_bitrate),
+                        formatBitrate(info.videoBitrate, unknown),
+                        unknown,
+                    )
 
-                SectionTitle(stringResource(R.string.playback_info_audio))
-                InfoRow(stringResource(R.string.playback_info_codec), info.audioCodec, unknown)
-                InfoRow(
-                    stringResource(R.string.playback_info_channels),
-                    info.audioChannels,
-                    unknown,
-                )
-                InfoRow(
-                    stringResource(R.string.playback_info_sample_rate),
-                    info.audioSampleRate,
-                    unknown,
-                )
-                InfoRow(
-                    stringResource(R.string.playback_info_language),
-                    info.audioLanguage,
-                    unknown,
-                )
-                InfoRow(
-                    stringResource(R.string.playback_info_source_bitrate),
-                    formatBitrate(info.audioBitrate, unknown),
-                    unknown,
-                )
+                    SectionTitle(stringResource(R.string.playback_info_audio))
+                    InfoRow(stringResource(R.string.playback_info_codec), info.audioCodec, unknown)
+                    InfoRow(
+                        stringResource(R.string.playback_info_channels),
+                        info.audioChannels,
+                        unknown,
+                    )
+                    InfoRow(
+                        stringResource(R.string.playback_info_sample_rate),
+                        info.audioSampleRate,
+                        unknown,
+                    )
+                    InfoRow(
+                        stringResource(R.string.playback_info_language),
+                        info.audioLanguage,
+                        unknown,
+                    )
+                    InfoRow(
+                        stringResource(R.string.playback_info_source_bitrate),
+                        formatBitrate(info.audioBitrate, unknown),
+                        unknown,
+                    )
 
-                SectionTitle(stringResource(R.string.playback_info_subtitle))
-                InfoRow(
-                    stringResource(R.string.playback_info_language),
-                    info.subtitleLanguages.joinToString(", "),
-                    unknown,
-                )
+                    SectionTitle(stringResource(R.string.playback_info_subtitle))
+                    InfoRow(
+                        stringResource(R.string.playback_info_language),
+                        info.subtitleLanguages.joinToString(", "),
+                        unknown,
+                    )
+                } else {
+                    // 折叠后保留最常用的三项，方便不遮挡画面时继续观察播放状态。
+                    InfoRow(
+                        stringResource(R.string.playback_info_play_method),
+                        if (info.isTranscoding) {
+                            stringResource(R.string.playback_info_transcode)
+                        } else {
+                            stringResource(R.string.playback_info_direct)
+                        },
+                        unknown,
+                    )
+                    InfoRow(
+                        stringResource(R.string.playback_info_current_bitrate),
+                        formatBitrate(snapshot.bitrate, unknown),
+                        unknown,
+                    )
+                    InfoRow(
+                        stringResource(R.string.playback_info_progress),
+                        "${formatDuration(snapshot.positionMs)} / ${formatDuration(snapshot.durationMs)}",
+                        unknown,
+                    )
+                }
             }
         }
     }

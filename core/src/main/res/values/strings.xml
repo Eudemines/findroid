@@ -147,4 +147,6 @@
     <string name="playback_info_channels">Channels</string>
     <string name="playback_info_sample_rate">Sample rate</string>
     <string name="playback_info_language">Language</string>
+    <string name="playback_info_collapse">Collapse</string>
+    <string name="playback_info_expand">Expand</string>
 </resources>

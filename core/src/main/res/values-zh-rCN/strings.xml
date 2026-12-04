@@ -146,4 +146,6 @@
     <string name="playback_info_channels">声道</string>
     <string name="playback_info_sample_rate">采样率</string>
     <string name="playback_info_language">语言</string>
+    <string name="playback_info_collapse">收起</string>
+    <string name="playback_info_expand">展开</string>
 </resources>
