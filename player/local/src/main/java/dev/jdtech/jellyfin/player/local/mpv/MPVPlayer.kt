@@ -281,8 +281,7 @@ private constructor(
                 Property("paused-for-cache", MpvFormat.MPV_FORMAT_FLAG),
                 Property("eof-reached", MpvFormat.MPV_FORMAT_FLAG),
                 Property("seekable", MpvFormat.MPV_FORMAT_FLAG),
-                // DOUBLE is essential here: INT64 only reports whole seconds, which makes the
-                // danmu overlay jump once per second instead of moving smoothly.
+                // 这里必须用 DOUBLE：INT64 只会按整秒上报，会导致弹幕每秒才跳一次、无法平滑移动。
                 Property("time-pos", MpvFormat.MPV_FORMAT_DOUBLE),
                 Property("duration", MpvFormat.MPV_FORMAT_INT64),
                 Property("demuxer-cache-time", MpvFormat.MPV_FORMAT_INT64),
@@ -391,7 +390,7 @@ private constructor(
     private var isSeekable: Boolean = false
     private var currentMediaItemIndex: Int = 0
     private var currentPositionMs: Long? = null
-    /** Monotonic time of the last position report, used to interpolate between mpv callbacks. */
+    /** 上一次位置上报的单调时钟时间，用于在 mpv 两次回调之间做插值。 */
     private var positionUpdatedAtMs: Long = 0L
     private var currentDurationMs: Long? = null
     private var currentCacheDurationMs: Long? = null
@@ -1276,9 +1275,9 @@ private constructor(
         val lastPosition = currentPositionMs ?: return C.TIME_UNSET
         if (!isPlaying || positionUpdatedAtMs <= 0L) return lastPosition
 
-        // mpv only pushes time-pos at its own cadence. Interpolate with a monotonic clock so
-        // consumers such as the danmu overlay see a smooth position every frame instead of a
-        // value that only jumps when the next callback arrives.
+        // mpv 按自身节奏推送 time-pos。这里用单调时钟做插值，
+        // 让弹幕叠加层这类消费者每帧都能读到平滑位置，
+        // 而不是只在下一次回调到达时才跳变一次。
         val elapsed = SystemClock.elapsedRealtime() - positionUpdatedAtMs
         if (elapsed <= 0L) return lastPosition
         val interpolated = lastPosition + (elapsed * playbackParameters.speed).toLong()

@@ -523,7 +523,7 @@ constructor(
                     Timber.e(e, "Failed to load danmu for $itemId")
                     emptyList()
                 }
-            // Ignore results from an item that is no longer playing.
+            // 忽略已不再播放的条目所对应的结果。
             if (player.currentMediaItem?.mediaId == itemId.toString() && comments.isNotEmpty()) {
                 _uiState.update { it.copy(danmuComments = comments) }
             }

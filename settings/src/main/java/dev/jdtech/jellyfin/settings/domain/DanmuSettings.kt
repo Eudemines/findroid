@@ -1,17 +1,17 @@
 package dev.jdtech.jellyfin.settings.domain
 
-/** User adjustable danmu playback settings, shared by the player and the settings dialog. */
+/** 用户可调整的弹幕播放设置，由播放器与设置面板共用。 */
 data class DanmuSettings(
     val enabled: Boolean = true,
-    /** Multiplier applied to the font size declared in the XML. */
+    /** 应用于 XML 中声明字号的缩放倍率。 */
     val fontSizeScale: Float = 1f,
-    /** Multiplier applied to the scrolling speed; larger means faster. */
+    /** 滚动速度倍率，数值越大越快。 */
     val speedScale: Float = 1f,
-    /** Seconds added to every comment timestamp to make danmu appear earlier or later. */
+    /** 叠加到每条弹幕时间戳上的秒数，用于让弹幕提前或延后出现。 */
     val timeOffsetSeconds: Float = 0f,
-    /** Comments containing any of these words are hidden. */
+    /** 包含任意这些词的弹幕将被隐藏。 */
     val blockedWords: Set<String> = emptySet(),
-    /** Danmu opacity in 0f..1f. */
+    /** 弹幕不透明度，取值范围 0f..1f。 */
     val opacity: Float = 1f,
 ) {
     companion object {

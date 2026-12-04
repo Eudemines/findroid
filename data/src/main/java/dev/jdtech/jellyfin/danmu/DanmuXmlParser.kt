@@ -8,7 +8,7 @@ import org.xmlpull.v1.XmlPullParser
 import org.xmlpull.v1.XmlPullParserFactory
 import timber.log.Timber
 
-/** Parser for the XML danmu format used by Bilibili and the Jellyfin danmu plugin. */
+/** 解析 B 站与 Jellyfin 弹幕插件使用的 XML 弹幕格式。 */
 object DanmuXmlParser {
     private val encodingPattern =
         Regex("""encoding\s*=\s*["']([^"']+)["']""", RegexOption.IGNORE_CASE)
@@ -83,7 +83,7 @@ object DanmuXmlParser {
                 parts[3].trim().startsWith("#")
             } ?: parts[3].trim().toLongOrNull() ?: 0xFFFFFFL
 
-        // Colors in the XML are usually RGB; add a fully opaque alpha channel in that case.
+        // XML 中的颜色通常是 RGB，此时补上完全不透明的 alpha 通道。
         val color = if (rawColor <= 0xFFFFFFL) rawColor or 0xFF000000L else rawColor
 
         return DanmuComment(

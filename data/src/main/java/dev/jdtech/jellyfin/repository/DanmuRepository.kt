@@ -4,6 +4,6 @@ import dev.jdtech.jellyfin.models.DanmuComment
 import java.util.UUID
 
 interface DanmuRepository {
-    /** Returns the danmu comments belonging to [itemId], or an empty list when none exist. */
+    /** 返回属于 [itemId] 的弹幕列表；不存在时返回空列表。 */
     suspend fun getDanmuComments(itemId: UUID): List<DanmuComment>
 }

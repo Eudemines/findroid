@@ -33,7 +33,7 @@ import dev.jdtech.jellyfin.core.R
 import dev.jdtech.jellyfin.settings.domain.DanmuSettings
 import kotlin.math.roundToInt
 
-/** Bilibili-style danmu settings panel used by both the phone and TV player. */
+/** 参考 B 站风格的弹幕设置面板，手机端和 TV 端共用。 */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun DanmuSettingsDialog(

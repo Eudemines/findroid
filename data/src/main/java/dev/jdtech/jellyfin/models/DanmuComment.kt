@@ -1,13 +1,13 @@
 package dev.jdtech.jellyfin.models
 
 /**
- * A single danmu (bullet comment) entry decoded from a Bilibili-style XML file.
+ * 从 B 站风格 XML 文件中解析出的一条弹幕。
  *
- * @param time Appearance time in seconds from the start of the video.
- * @param mode Display mode: 1 scroll right-to-left, 4 bottom, 5 top, 6 scroll left-to-right.
- * @param fontSize Requested font size in the XML (used as a relative size).
- * @param color ARGB color.
- * @param text Comment text.
+ * @param time 出现时间，单位为从视频开头起的秒数。
+ * @param mode 显示模式：1 右向左滚动、4 底部固定、5 顶部固定、6 左向右滚动。
+ * @param fontSize XML 中声明的字号（作为相对大小使用）。
+ * @param color ARGB 颜色。
+ * @param text 弹幕文本。
  */
 data class DanmuComment(
     val time: Float,

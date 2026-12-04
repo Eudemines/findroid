@@ -50,13 +50,9 @@ private data class DanmuLayout(
 )
 
 /**
- * Draws danmu comments on top of the video. The overlay is driven by [positionProvider] so it works
- * with both player backends (ExoPlayer and mpv) without knowing which one is in use.
+ * 在视频上方绘制弹幕。叠加层由 [positionProvider] 驱动，因此无需关心底层用的是 ExoPlayer 还是 mpv。
  *
- * Layout follows Bilibili's approach: top/bottom fixed comments and scrolling comments use separate
- * screen regions, and lanes are never reused while still occupied. When every lane is busy the
- * comment is dropped instead of being stacked on top of another one, which keeps dense sections
- * readable instead of turning into an unreadable blob.
+ * 布局参考 B 站：顶部/底部固定弹幕与滚动弹幕各占独立屏幕区域，轨道被占用期间不会复用。 当所有轨道都忙时直接丢弃该条弹幕，而不是叠到其他弹幕上，这样密集段落仍能保持可读， 不会糊成一团。
  */
 @Composable
 fun DanmuOverlay(
@@ -75,8 +71,7 @@ fun DanmuOverlay(
         Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Typeface.DEFAULT_BOLD }
     }
 
-    // Blocked words, lane allocation and text measurement are done once per settings change,
-    // never inside the frame loop.
+    // 屏蔽词过滤、轨道分配和文本测量只在设置变化时执行一次，绝不放进逐帧循环。
     val layout =
         remember(comments, settings, referenceWidth, referenceHeight, density) {
             prepareComments(comments, settings, paint, referenceWidth, referenceHeight, density)
@@ -96,15 +91,15 @@ fun DanmuOverlay(
         val height = size.height
         if (width <= 0f || height <= 0f) return@Canvas
 
-        // A negative offset makes danmu appear later; a positive one makes them appear earlier.
+        // 负值偏移让弹幕延后出现，正值偏移让弹幕提前出现。
         val time = positionMs / 1000f + settings.timeOffsetSeconds
         val speed = max(width, 1f) / (SCROLL_DURATION_SECONDS / settings.speedScale)
         val laneHeight = layout.laneHeight
         val alpha = (settings.opacity * 255f).toInt().coerceIn(0, 255)
         val scaleX = width / referenceWidth
 
-        // items are sorted by time. Find the first one that has not appeared yet, then walk
-        // backwards until the last one whose visibility window has ended.
+        // items 按时间排序。先找到第一条尚未出现的弹幕，再向前倒序遍历，
+        // 直到遇到可见窗口已结束的弹幕为止。
         var low = 0
         var high = layout.items.size
         while (low < high) {
@@ -161,9 +156,8 @@ private fun prepareComments(
 ): DanmuLayout {
     val laneHeight = LANE_HEIGHT_DP * density * settings.fontSizeScale
     val totalLanes = (referenceHeight / laneHeight).toInt().coerceIn(MIN_LANES, MAX_LANES)
-    // Top/bottom fixed comments get about a quarter of the screen each; scrolling comments use
-    // the middle. This mirrors Bilibili's screen-area split and prevents the two kinds from
-    // overlapping each other.
+    // 顶部/底部固定弹幕各占约四分之一屏幕，滚动弹幕使用中间区域，
+    // 与 B 站的屏幕区域划分一致，避免两类弹幕互相重叠。
     val topFixedLanes = (totalLanes * 0.25f).toInt().coerceIn(3, 8)
     val bottomFixedLanes = (totalLanes * 0.2f).toInt().coerceIn(2, 6)
     val scrollLaneCount = (totalLanes - topFixedLanes - bottomFixedLanes).coerceAtLeast(4)
@@ -193,9 +187,8 @@ private fun prepareComments(
                 lane = assignFixedLane(lanes, comment.time, duration) ?: continue
             }
             else -> {
-                // All scrolling comments travel at the same speed, so the lane only needs to be
-                // free until the previous comment's tail has entered the screen. Waiting for the
-                // whole comment to leave (the old behaviour) wasted most of the capacity.
+                // 所有滚动弹幕速度相同，因此轨道只需等到上一条弹幕的尾部进入屏幕即可复用。
+                // 旧实现要等整条弹幕完全离屏，浪费了大量轨道容量。
                 duration = (referenceWidth + textWidth) / speed
                 region = REGION_SCROLL
                 lane = assignScrollLane(scrollLanes, comment.time, textWidth, speed) ?: continue
@@ -219,7 +212,7 @@ private fun prepareComments(
     return DanmuLayout(prepared.sortedBy { it.time }, topFixedLanes, laneHeight)
 }
 
-/** Returns null when all lanes are busy, so the comment is dropped instead of overlapping. */
+/** 所有轨道都忙时返回 null，此时丢弃该弹幕而不是让它重叠。 */
 private fun assignFixedLane(freeAt: FloatArray, time: Float, duration: Float): Int? {
     for (i in freeAt.indices) {
         if (freeAt[i] <= time) {
@@ -236,7 +229,7 @@ private fun assignScrollLane(
     textWidth: Float,
     speed: Float,
 ): Int? {
-    // Time needed for this comment's tail to clear the right edge, plus a small gap.
+    // 本条弹幕尾部完全进入右边缘所需的时间，再加一点安全间隔。
     val occupy = textWidth / speed + 0.1f
     for (i in freeAt.indices) {
         if (freeAt[i] <= time) {

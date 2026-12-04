@@ -13,14 +13,13 @@ import org.jellyfin.sdk.model.api.ItemFields
 import timber.log.Timber
 
 /**
- * Loads the XML danmu file that sits next to a video on the Jellyfin server.
+ * 读取 Jellyfin 服务器上与视频放在同一目录的 XML 弹幕文件。
  *
- * Two sources are tried in order:
- * 1. The optional `jellyfin-plugin-danmu` API, which exposes the sidecar XML by item id.
- * 2. A sibling item in the video's own folder whose file name (without extension) matches the
- *    video's file name. This works for XML files that Jellyfin indexes as library items.
+ * 按以下顺序尝试两种来源：
+ * 1. 可选的 `jellyfin-plugin-danmu` 插件 API，它按条目 id 暴露同名边车 XML；
+ * 2. 视频所在目录中文件名（不含扩展名）与视频相同的兄弟条目，适用于被 Jellyfin 索引为媒体项的 XML。
  *
- * Failures are swallowed deliberately: danmu is an optional overlay and must never break playback.
+ * 这里刻意吞掉所有异常：弹幕只是可选叠加层，绝不能影响播放。
  */
 class DanmuRepositoryImpl(private val jellyfinApi: JellyfinApi) : DanmuRepository {
     override suspend fun getDanmuComments(itemId: UUID): List<DanmuComment> =
