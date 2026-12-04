@@ -281,17 +281,24 @@ class PlaylistManager @Inject internal constructor(private val repository: Jelly
                 .filter { it.type == MediaStreamType.SUBTITLE }
                 .map { it.displayTitle?.takeIf { title -> title.isNotBlank() } ?: it.language }
                 .filter { it.isNotBlank() }
-        val urlSuggestsTranscoding =
-            path.contains("Static=false", ignoreCase = true) ||
-                path.contains("transcode", ignoreCase = true)
+        // 转码判定只看实际播放的流地址：本项目用 static=true 请求原始文件流，
+        // URL 带 Static=true 即为直连；Static=false 或 transcode 路径才是服务器转码。
+        // Jellyfin 的 transcodingUrl 只表示"服务器提供了转码地址"，
+        // supportsDirectPlay 又受客户端声明的空 deviceProfile 影响，两者都不能用来判断当前播放方式。
+        val isTranscoding =
+            when {
+                path.contains("Static=false", ignoreCase = true) -> true
+                path.contains("Static=true", ignoreCase = true) -> false
+                path.contains("transcode", ignoreCase = true) -> true
+                else -> false
+            }
         return PlaybackInfo(
             sourceName = name.ifBlank { path.substringAfterLast('/') },
             container = container.ifBlank { path.substringAfterLast('.', "") },
             protocol = protocol.ifBlank { "HTTP" },
             fileSize = size,
             sourceBitrate = bitrate,
-            isTranscoding =
-                !supportsDirectPlay || !transcodingUrl.isNullOrBlank() || urlSuggestsTranscoding,
+            isTranscoding = isTranscoding,
             videoCodec = video?.codec.orEmpty(),
             videoProfile = video?.profile.orEmpty(),
             videoResolution =
