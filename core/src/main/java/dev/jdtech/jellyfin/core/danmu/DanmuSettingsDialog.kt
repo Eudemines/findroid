@@ -13,7 +13,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -52,12 +54,16 @@ fun DanmuSettingsDialog(
         Card(
             modifier = Modifier.fillMaxWidth().heightIn(max = 540.dp),
             shape = MaterialTheme.shapes.extraLarge,
+            colors =
+                CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                ),
         ) {
-            Column(modifier = Modifier.padding(top = Spacings.default)) {
+            Column {
+                Spacer(modifier = Modifier.height(Spacings.default))
                 Text(
                     text = stringResource(R.string.danmu_settings),
-                    modifier = Modifier.padding(horizontal = Spacings.default).fillMaxWidth(),
-                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = Spacings.default),
                     style = MaterialTheme.typography.headlineSmall,
                 )
                 Spacer(modifier = Modifier.height(Spacings.medium))
@@ -65,19 +71,14 @@ fun DanmuSettingsDialog(
                     modifier =
                         Modifier.padding(horizontal = Spacings.default)
                             .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(Spacings.medium),
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Text(stringResource(R.string.danmu_enable))
+                    SettingRow(title = stringResource(R.string.danmu_enable)) {
                         Switch(
                             checked = settings.enabled,
                             onCheckedChange = { onSettingsChange(settings.copy(enabled = it)) },
                         )
                     }
+                    HorizontalDivider()
 
                     SettingSlider(
                         label = stringResource(R.string.danmu_font_size),
@@ -87,6 +88,7 @@ fun DanmuSettingsDialog(
                         steps = 30,
                         onChange = { onSettingsChange(settings.copy(fontSizeScale = it)) },
                     )
+                    HorizontalDivider()
 
                     SettingSlider(
                         label = stringResource(R.string.danmu_speed),
@@ -96,6 +98,7 @@ fun DanmuSettingsDialog(
                         steps = 30,
                         onChange = { onSettingsChange(settings.copy(speedScale = it)) },
                     )
+                    HorizontalDivider()
 
                     SettingSlider(
                         label = stringResource(R.string.danmu_opacity),
@@ -105,18 +108,20 @@ fun DanmuSettingsDialog(
                         steps = 16,
                         onChange = { onSettingsChange(settings.copy(opacity = it)) },
                     )
+                    HorizontalDivider()
 
-                    Column(verticalArrangement = Arrangement.spacedBy(Spacings.extraSmall)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            Text(stringResource(R.string.danmu_time_offset))
-                            Text("${formatOffset(settings.timeOffsetSeconds)}s")
-                        }
+                    Column(modifier = Modifier.padding(vertical = Spacings.small)) {
+                        Text(
+                            text = stringResource(R.string.danmu_time_offset),
+                            style = MaterialTheme.typography.titleMedium,
+                        )
                         Text(
                             text = stringResource(R.string.danmu_time_offset_hint),
-                            style = MaterialTheme.typography.bodySmall,
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                        Text(
+                            text = "${formatOffset(settings.timeOffsetSeconds)}s",
+                            style = MaterialTheme.typography.bodyMedium,
                         )
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -158,13 +163,17 @@ fun DanmuSettingsDialog(
                             }
                         }
                     }
+                    HorizontalDivider()
 
-                    Column(verticalArrangement = Arrangement.spacedBy(Spacings.extraSmall)) {
-                        Text(stringResource(R.string.danmu_blocked_words))
+                    Column(modifier = Modifier.padding(vertical = Spacings.small)) {
+                        Text(
+                            text = stringResource(R.string.danmu_blocked_words),
+                            style = MaterialTheme.typography.titleMedium,
+                        )
                         if (settings.blockedWords.isEmpty()) {
                             Text(
                                 text = stringResource(R.string.danmu_no_blocked_words),
-                                style = MaterialTheme.typography.bodySmall,
+                                style = MaterialTheme.typography.bodyMedium,
                             )
                         } else {
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacings.small)) {
@@ -220,7 +229,7 @@ fun DanmuSettingsDialog(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(Spacings.default))
+                Spacer(modifier = Modifier.height(Spacings.medium))
                 Row(
                     modifier = Modifier.padding(horizontal = Spacings.default).fillMaxWidth(),
                     horizontalArrangement = Arrangement.End,
@@ -232,9 +241,24 @@ fun DanmuSettingsDialog(
                         Text(stringResource(R.string.danmu_done))
                     }
                 }
-                Spacer(modifier = Modifier.height(Spacings.default))
+                Spacer(modifier = Modifier.height(Spacings.medium))
             }
         }
+    }
+}
+
+@Composable
+private fun SettingRow(
+    title: String,
+    content: @Composable () -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(vertical = Spacings.small),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text(text = title, style = MaterialTheme.typography.titleMedium)
+        content()
     }
 }
 
@@ -247,13 +271,13 @@ private fun SettingSlider(
     steps: Int,
     onChange: (Float) -> Unit,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(Spacings.extraSmall)) {
+    Column(modifier = Modifier.padding(vertical = Spacings.small)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Text(label)
-            Text(valueLabel)
+            Text(text = label, style = MaterialTheme.typography.titleMedium)
+            Text(text = valueLabel, style = MaterialTheme.typography.bodyMedium)
         }
         Slider(
             value = value,

@@ -158,10 +158,10 @@ private fun prepareComments(
 ): DanmuLayout {
     val laneHeight = LANE_HEIGHT_DP * density * settings.fontSizeScale
     val totalLanes = (referenceHeight / laneHeight).toInt().coerceIn(MIN_LANES, MAX_LANES)
-    // 顶部/底部固定弹幕各占约四分之一屏幕，滚动弹幕使用中间区域，
-    // 与 B 站的屏幕区域划分一致，避免两类弹幕互相重叠。
-    val topFixedLanes = (totalLanes * 0.25f).toInt().coerceIn(3, 8)
-    val bottomFixedLanes = (totalLanes * 0.2f).toInt().coerceIn(2, 6)
+    // 固定在顶部的弹幕只占最上方少量行，滚动弹幕从靠近顶部处开始铺开，
+    // 底部固定弹幕留在最下方，让整体视觉重心靠上。
+    val topFixedLanes = (totalLanes * 0.1f).toInt().coerceIn(2, 4)
+    val bottomFixedLanes = (totalLanes * 0.15f).toInt().coerceIn(2, 4)
     val scrollLaneCount = (totalLanes - topFixedLanes - bottomFixedLanes).coerceAtLeast(4)
 
     val scrollLanes = FloatArray(scrollLaneCount)
