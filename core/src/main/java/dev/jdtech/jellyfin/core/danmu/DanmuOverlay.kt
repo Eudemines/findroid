@@ -49,6 +49,8 @@ private data class DanmuLayout(
     val items: List<PreparedDanmu>,
     val topFixedLanes: Int,
     val laneHeight: Float,
+    /** 所有弹幕中最长的可见时长，用于安全终止倒序遍历。 */
+    val maxDuration: Float,
 )
 
 /**
@@ -100,8 +102,9 @@ fun DanmuOverlay(
         val alpha = (settings.opacity * 255f).toInt().coerceIn(0, 255)
         val scaleX = width / referenceWidth
 
-        // items 按时间排序。先找到第一条尚未出现的弹幕，再向前倒序遍历，
-        // 直到遇到可见窗口已结束的弹幕为止。
+        // items 按时间排序。先找到第一条尚未出现的弹幕，再向前倒序遍历。
+        // 终止条件必须用全局最长可见时长：不同弹幕时长不同（滚动约 8 秒、固定 4 秒），
+        // 若用当前弹幕的时长提前 break，会把更早出现但仍未走完的滚动弹幕一起丢掉。
         var low = 0
         var high = layout.items.size
         while (low < high) {
@@ -115,7 +118,8 @@ fun DanmuOverlay(
             for (index in low - 1 downTo 0) {
                 val item = layout.items[index]
                 val elapsed = time - item.time
-                if (elapsed > item.duration) break
+                if (elapsed > layout.maxDuration) break
+                if (elapsed > item.duration) continue
 
                 val textWidth = item.textWidth * scaleX
                 val x =
@@ -212,7 +216,13 @@ private fun prepareComments(
             ),
         )
     }
-    return DanmuLayout(prepared.sortedBy { it.time }, topFixedLanes, laneHeight)
+    val sorted = prepared.sortedBy { it.time }
+    return DanmuLayout(
+        sorted,
+        topFixedLanes,
+        laneHeight,
+        sorted.maxOfOrNull { it.duration } ?: FIXED_DURATION_SECONDS,
+    )
 }
 
 /** 所有轨道都忙时返回 null，此时丢弃该弹幕而不是让它重叠。 */
