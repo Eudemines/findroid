@@ -44,7 +44,7 @@ import androidx.tv.material3.Glow
 import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import dev.jdtech.jellyfin.core.R
-import dev.jdtech.jellyfin.core.danmu.DanmuOverlay
+import dev.jdtech.jellyfin.core.danmu.DanmuFlameOverlay
 import dev.jdtech.jellyfin.core.danmu.DanmuSettingsDialog
 import dev.jdtech.jellyfin.core.playback.PlaybackInfoPanel
 import dev.jdtech.jellyfin.player.core.domain.models.Track
@@ -206,7 +206,7 @@ fun PlayerScreen(
             },
             modifier = Modifier.fillMaxSize(),
         )
-        DanmuOverlay(
+        DanmuFlameOverlay(
             comments = uiState.danmuComments,
             positionProvider = { viewModel.player.currentPosition },
             settings = uiState.danmuSettings,

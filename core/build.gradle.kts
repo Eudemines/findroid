@@ -29,6 +29,7 @@ android {
 
 dependencies {
     implementation(projects.data)
+    implementation(projects.danmakuflamemaster)
     implementation(projects.player.core)
     implementation(projects.settings)
     implementation(libs.androidx.appcompat)

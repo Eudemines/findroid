@@ -38,7 +38,7 @@ import androidx.media3.ui.DefaultTimeBar
 import androidx.media3.ui.PlayerControlView
 import androidx.media3.ui.PlayerView
 import dagger.hilt.android.AndroidEntryPoint
-import dev.jdtech.jellyfin.core.danmu.DanmuOverlay
+import dev.jdtech.jellyfin.core.danmu.DanmuFlameOverlay
 import dev.jdtech.jellyfin.core.danmu.DanmuSettingsDialog
 import dev.jdtech.jellyfin.core.playback.PlaybackInfoPanel
 import dev.jdtech.jellyfin.databinding.ActivityPlayerBinding
@@ -109,7 +109,7 @@ class PlayerActivity : BasePlayerActivity() {
 
         binding.danmuOverlay.setContent {
             val uiState by viewModel.uiState.collectAsState()
-            DanmuOverlay(
+            DanmuFlameOverlay(
                 comments = uiState.danmuComments,
                 positionProvider = { viewModel.player.currentPosition },
                 settings = uiState.danmuSettings,
