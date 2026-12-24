@@ -17,6 +17,7 @@ import android.os.Process
 import android.util.Rational
 import android.view.SurfaceView
 import android.view.View
+import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.Button
 import android.widget.FrameLayout
@@ -110,10 +111,13 @@ class PlayerActivity : BasePlayerActivity() {
         binding.danmuOverlay.setContent {
             val uiState by viewModel.uiState.collectAsState()
             DanmuFlameOverlay(
+                container =
+                    binding.playerView.findViewById<ViewGroup>(
+                        androidx.media3.ui.R.id.exo_content_frame,
+                    ),
                 comments = uiState.danmuComments,
                 positionProvider = { viewModel.player.currentPosition },
                 settings = uiState.danmuSettings,
-                modifier = Modifier.fillMaxSize(),
             )
             if (uiState.danmuSettingsVisible) {
                 DanmuSettingsDialog(

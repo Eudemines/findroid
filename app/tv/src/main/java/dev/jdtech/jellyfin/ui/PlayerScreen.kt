@@ -1,5 +1,6 @@
 package dev.jdtech.jellyfin.ui
 
+import android.view.ViewGroup
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -113,6 +114,9 @@ fun PlayerScreen(
 
     val videoPlayerState = rememberVideoPlayerState()
 
+    // 播放器内容帧，用于直接挂载原生弹幕视图，避免 Compose 拦截触摸/焦点事件
+    var danmuContainer by remember { mutableStateOf<ViewGroup?>(null) }
+
     var currentPosition by remember { mutableLongStateOf(0L) }
     var isPlaying by remember { mutableStateOf(viewModel.player.isPlaying) }
     LaunchedEffect(Unit) {
@@ -188,8 +192,11 @@ fun PlayerScreen(
                     playerView.setBackgroundColor(
                         context.resources.getColor(android.R.color.black, context.theme),
                     )
+                    danmuContainer =
+                        playerView.findViewById(androidx.media3.ui.R.id.exo_content_frame)
                 }
             },
+            onRelease = { danmuContainer = null },
             update = {
                 when (lifecycle) {
                     Lifecycle.Event.ON_PAUSE -> {
@@ -207,10 +214,10 @@ fun PlayerScreen(
             modifier = Modifier.fillMaxSize(),
         )
         DanmuFlameOverlay(
+            container = danmuContainer,
             comments = uiState.danmuComments,
             positionProvider = { viewModel.player.currentPosition },
             settings = uiState.danmuSettings,
-            modifier = Modifier.fillMaxSize(),
         )
         if (uiState.danmuSettingsVisible) {
             DanmuSettingsDialog(

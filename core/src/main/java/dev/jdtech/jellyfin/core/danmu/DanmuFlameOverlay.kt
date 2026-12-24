@@ -1,12 +1,13 @@
 package dev.jdtech.jellyfin.core.danmu
 
+import android.view.View
 import android.view.ViewGroup
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.runtime.setValue
 import dev.jdtech.jellyfin.models.DanmuComment
 import dev.jdtech.jellyfin.settings.domain.DanmuSettings
 import master.flame.danmaku.danmaku.model.BaseDanmaku
@@ -22,73 +23,86 @@ import master.flame.danmaku.ui.widget.DanmakuView
  *
  * 与自研 DanmuOverlay 的区别：渲染交给成熟的 DFM 引擎，数据层（XML 获取/解析）与设置面板保持不变。 时间同步使用 fork 提供的
  * [DanmakuTimer.videoTime]，由调用方每帧写入播放器位置。
+ *
+ * 注意：[DanmakuView] 必须作为原生 View 直接挂到 ExoPlayer 的内容帧（视频之上、控制栏之下）。 若通过 Compose 的 AndroidView
+ * 承载，AndroidView 会注入 pointerInteropFilter，使上层 ComposeView 吞掉所有触摸事件，导致 ExoPlayer 的上下控制栏与播放手势无法唤出。
  */
 @Composable
 fun DanmuFlameOverlay(
+    container: ViewGroup?,
     comments: List<DanmuComment>,
     positionProvider: () -> Long,
     settings: DanmuSettings,
-    modifier: Modifier = Modifier,
 ) {
-    if (!settings.enabled || comments.isEmpty()) return
+    var danmakuView by remember(container) { mutableStateOf<DanmakuView?>(null) }
 
-    val context = LocalContext.current
-    val danmakuView =
-        remember(context) {
-            DanmakuView(context).apply {
+    // 创建原生 DanmakuView 并挂到播放器内容帧中，不参与 Compose 的指针事件分发
+    DisposableEffect(container) {
+        val parent = container
+        if (parent == null) {
+            danmakuView = null
+            return@DisposableEffect onDispose {}
+        }
+        val view =
+            DanmakuView(parent.context).apply {
                 layoutParams =
                     ViewGroup.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT,
                         ViewGroup.LayoutParams.MATCH_PARENT,
                     )
-                // 关闭 DFM 自带点击交互，避免吞掉播放器的手势
+                // 不拦截触摸，让 ExoPlayer 控制栏与手势照常工作
                 isClickable = false
                 isFocusable = false
+                visibility = View.GONE
             }
-        }
-
-    AndroidView(
-        factory = { danmakuView },
-        modifier = modifier,
-        update = { view -> applySettings(view, settings) },
-    )
-
-    DisposableEffect(comments, settings) {
-        val danmakuContext = DanmakuContext.create()
-        applyContextSettings(danmakuContext, settings)
-        val parser = CommentDanmakuParser(comments, settings, danmakuContext)
-        danmakuView.prepare(parser, danmakuContext)
-        danmakuView.show()
-
+        parent.addView(view)
+        danmakuView = view
         onDispose {
-            danmakuView.hide()
-            danmakuView.release()
+            danmakuView = null
+            parent.removeView(view)
+            view.release()
         }
     }
 
-    // 每帧把播放器位置写入 DFM 的静态时间源，弹幕即跟随视频时间轴。
-    DisposableEffect(positionProvider) {
+    // 弹幕数据或设置变化时重建 DFM 绘制任务
+    DisposableEffect(danmakuView, comments, settings) {
+        val view = danmakuView
+        if (view == null || !settings.enabled || comments.isEmpty()) {
+            view?.visibility = View.GONE
+            return@DisposableEffect onDispose {}
+        }
+        val danmakuContext =
+            DanmakuContext.create().apply {
+                setScrollSpeedFactor(settings.speedScale)
+                setScaleTextSize(settings.fontSizeScale)
+                setDanmakuTransparency(settings.opacity)
+            }
+        val parser = CommentDanmakuParser(comments, settings, danmakuContext)
+        view.setOffsetTime((settings.timeOffsetSeconds * 1000).toInt())
+        view.visibility = View.VISIBLE
+        view.prepare(parser, danmakuContext)
+        view.show()
+
+        onDispose {
+            view.hide()
+            view.release()
+            view.visibility = View.GONE
+        }
+    }
+
+    // 每帧把播放器位置写入 DFM 的静态时间源，弹幕即跟随视频时间轴
+    DisposableEffect(danmakuView, positionProvider) {
+        val view = danmakuView ?: return@DisposableEffect onDispose {}
         val updater =
             object : Runnable {
                 override fun run() {
                     DanmakuTimer.videoTime = positionProvider()
-                    danmakuView.postDelayed(this, 16L)
+                    view.postDelayed(this, 16L)
                 }
             }
-        danmakuView.post(updater)
-        onDispose { danmakuView.removeCallbacks(updater) }
+        view.post(updater)
+        onDispose { view.removeCallbacks(updater) }
     }
-}
-
-/** 把现有设置映射到 DFM 的显示参数。 */
-private fun applySettings(view: DanmakuView, settings: DanmuSettings) {
-    view.setOffsetTime((settings.timeOffsetSeconds * 1000).toInt())
-}
-
-private fun applyContextSettings(context: DanmakuContext, settings: DanmuSettings) {
-    context.setScrollSpeedFactor(settings.speedScale)
-    context.setScaleTextSize(settings.fontSizeScale)
-    context.setDanmakuTransparency(settings.opacity)
 }
 
 /** 把已解析的 [DanmuComment] 列表包装成 DFM 识别的数据源。 */
