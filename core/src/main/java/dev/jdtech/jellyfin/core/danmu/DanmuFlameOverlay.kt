@@ -78,10 +78,14 @@ fun DanmuFlameOverlay(
                 setDanmakuTransparency(settings.opacity)
             }
         val parser = CommentDanmakuParser(comments, settings, danmakuContext)
-        view.setOffsetTime((settings.timeOffsetSeconds * 1000).toInt())
         view.visibility = View.VISIBLE
         view.prepare(parser, danmakuContext)
+        // 必须先 prepare 再设置偏移：prepare 之前 handler 为空，setOffsetTime 会被忽略
+        view.setOffsetTime((settings.timeOffsetSeconds * 1000).toInt())
         view.show()
+        // 关键：start 才会进入 DrawHandler 的 RESUME/UPDATE 绘制循环并启动缓存线程，
+        // 仅调用 prepare + show 时 DFM 不会渲染任何弹幕
+        view.start(0L)
 
         onDispose {
             view.hide()
