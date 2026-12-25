@@ -48,10 +48,37 @@ fun DanmuFlameOverlay(
         if (parent == null || !settings.enabled || comments.isEmpty()) {
             return@DisposableEffect onDispose {}
         }
+        val fontSize = (BASE_FONT_SIZE * density * settings.fontSizeScale).coerceIn(12f, 144f)
+        // 按可视高度和当前字号动态计算行数上限，避免弹幕一多就铺满屏幕、糊成一团
+        val viewportHeight =
+            parent.height.takeIf { it > 0 } ?: parent.resources.displayMetrics.heightPixels
+        val totalLines = (viewportHeight / (fontSize * 1.35f)).toInt().coerceAtLeast(4)
+        val fixedLines = 2
+        val scrollLines = ((totalLines - fixedLines * 2) * 0.55f).toInt().coerceIn(3, 8)
         val danmakuContext =
             DanmakuContext.create().apply {
                 setScrollSpeedFactor(settings.speedScale)
                 setDanmakuTransparency(settings.opacity)
+                // DFM 默认允许重叠，必须显式开启防重叠，否则同轨道弹幕会相互追尾叠字
+                preventOverlapping(
+                    mapOf(
+                        BaseDanmaku.TYPE_SCROLL_RL to true,
+                        BaseDanmaku.TYPE_SCROLL_LR to true,
+                        BaseDanmaku.TYPE_FIX_TOP to true,
+                        BaseDanmaku.TYPE_FIX_BOTTOM to true,
+                    ),
+                )
+                setMaximumLines(
+                    mapOf(
+                        BaseDanmaku.TYPE_SCROLL_RL to scrollLines,
+                        BaseDanmaku.TYPE_SCROLL_LR to scrollLines,
+                        BaseDanmaku.TYPE_FIX_TOP to fixedLines,
+                        BaseDanmaku.TYPE_FIX_BOTTOM to fixedLines,
+                    ),
+                )
+                setMaximumVisibleSizeInScreen(50)
+                setDuplicateMergingEnabled(true)
+                setDanmakuMargin((2f * density).toInt())
             }
         val parser = CommentDanmakuParser(comments, settings, density, danmakuContext)
         val view =
