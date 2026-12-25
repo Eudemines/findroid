@@ -38,8 +38,9 @@ main
 | `4b216dbc` | fix: 启动 DFM 绘制循环以显示弹幕并修正时间偏移设置          |
 | `b3295da5` | fix: 修复 DFM 弹幕字号过小及调整设置后弹幕消失的问题          |
 | `67e25d7d` | fix: 开启 DFM 防重叠与行数上限，解决密集弹幕叠字           |
+| `8ef35479` | fix: 放宽 DFM 弹幕密度并统一滚动速度避免追尾重叠           |
 
-相对 `danmu` 分支共 103 个文件变更，其中 88 个 Java 文件为 DFM 上游源码快照，业务侧改动集中在 4 个文件。
+相对 `danmu` 分支共 104 个文件变更，其中 88 个 Java 文件为 DFM 上游源码快照（含 1 处滚动速度补丁），业务侧改动集中在 4 个文件。
 
 ## 改动清单
 
@@ -49,6 +50,7 @@ main
 - `danmakuflamemaster/build.gradle.kts`：Android Library 模块，`namespace = "master.flame.danmaku"`，复用项目统一 `Versions` 中的 compileSdk / minSdk / buildToolsVersion；仅依赖 `androidx.annotation`。
   - release 变体关闭混淆（`isMinifyEnabled = false`），并注册 `staging` 变体以对齐项目其他模块。
   - 该 fork 相比上游原版的关键差异：提供 `DanmakuTimer.videoTime` 静态时间源，允许外部直接写入播放器进度，无需依赖 DFM 内部的系统时钟。
+- **引擎补丁**：`danmakuflamemaster/src/main/java/master/flame/danmaku/danmaku/model/R2LDanmaku.java` 统一滚动弹幕的像素速度，修复长短弹幕同轨追尾（详见修复记录第 6 条）。
 - `settings.gradle.kts`：新增 `include(":danmakuflamemaster")`。
 - `gradle/libs.versions.toml`：新增 `androidx-annotation = 1.9.1`。
 - `core/build.gradle.kts`：新增 `implementation(projects.danmakuflamemaster)`。
@@ -117,18 +119,18 @@ DanmakuTimer.videoTime = currentPositionProvider()
 按视口高度与当前字号动态计算行数，字号调大时行数自动减少：
 
 ```kotlin
-totalLines  = viewportHeight / (fontSize * 1.35f)
-scrollLines = ((totalLines - 2 * 2) * 0.55f).toInt().coerceIn(3, 8)
-fixedLines  = 2
+totalLines  = viewportHeight / (fontSize * 1.2f)
+scrollLines = ((totalLines - 2 * 3) * 0.72f).toInt().coerceIn(6, 16)
+fixedLines  = 3
 ```
 
 同时显式开启：
 
 - `preventOverlapping`：滚动左右、顶部/底部固定四种类型全部为 `true`（DFM 默认**允许重叠**）
-- `setMaximumLines`：滚动 3–8 行、顶部/底部各 2 行
-- `setMaximumVisibleSizeInScreen(50)`：同屏上限
+- `setMaximumLines`：滚动 6–16 行、顶部/底部各 3 行
+- `setMaximumVisibleSizeInScreen(0)`：关闭同屏数量限流，避免 `QuantityDanmakuFilter` 在密集段按时间间隔强制丢弃滚动弹幕；密度由行数上限与防重叠过滤器控制
 - `setDuplicateMergingEnabled(true)`：合并短时间重复刷屏
-- `setDanmakuMargin(2dp)`：水平间距
+- `setDanmakuMargin(0)`：不额外扩大碰撞判定边距
 
 ## 关键问题与修复记录
 
@@ -155,6 +157,16 @@ PoC 在真机联调中依次暴露并修复了 4 个 DFM 引擎行为差异，�
 
 - **根因**：`preventOverlapping()` 文档写明默认允许重叠，且 `setMaximumLines()` 默认不限行数，密集 XML 下直接铺满整屏并同轨追尾。
 - **改法**：见「防重叠与密度控制」。
+
+### 5. 防重叠后弹幕过稀
+
+- **根因**：上一轮同时把滚动行数压到 3–8 行，并调用 `setMaximumVisibleSizeInScreen(50)`。DFM 的 `QuantityDanmakuFilter` 并非简单计数，而会在密集段按 `MAX_Duration_Scroll_Danmaku / (maxSize * 1.2)` 计算最小时间间隔，强制跳过滚动弹幕；叠加 `setDanmakuMargin(2dp)` 扩大碰撞判定，观感明显偏稀。
+- **改法**：滚动行数放宽到 6–16 行（占可用高度 72%）、顶部/底部固定各 3 行；`setMaximumVisibleSizeInScreen(0)` 关闭数量限流；`setDanmakuMargin(0)`。仍保留 `preventOverlapping` 四种类型全开与重复合并，避免退回叠字。
+
+### 6. 稀疏时仍出现后一条追上前一条（fork 引擎补丁）
+
+- **根因**：并非 XML 数据问题，而是 DFM 的速度模型。所有滚动弹幕共享同一个 `MAX_Duration_Scroll_Danmaku`，而 `R2LDanmaku.measure()` 用 `mStepX = (屏宽 + 弹幕宽) / 共享时长`，导致**长弹幕比短弹幕跑得快**；当后发长弹幕与前发短弹幕同轨时就会中途追上。`DanmakuUtils.willHitInDuration()` 只检查起点与终点两个时刻，漏检中途追尾。
+- **改法**：在 fork 的 `R2LDanmaku.measure()` 中统一滚动像素速度 `speed = 屏宽 / 基准时长`，并按该速度给每条弹幕设置独立 `Duration`，保证完整滚出屏幕。同向弹幕相对速度恒为 0，只要入场时不碰撞，之后就不会追尾（`L2RDanmaku` 继承同一 `measure()` 一并受益）。
 
 ## 构建与产物
 
@@ -191,9 +203,9 @@ gradle :core:ktfmtCheckMain :core:compileLibreDebugKotlin :app:phone:compileLibr
 ## 当前状态与后续待办
 
 - 已通过：`:core:ktfmtCheckMain`、双端 Kotlin 编译、手机 arm64-v8a release 打包与签名校验（仅含 `lib/arm64-v8a/`）。
-- 已按真机反馈逐项修复：控制栏、弹幕显示、字号、设置后消失、密集叠字。
+- 已按真机反馈逐项修复：控制栏、弹幕显示、字号、设置后消失、密集叠字、密度过稀。
 - 待进一步验证：
-  - 极端密集片段下 `scrollLines`（3–8）与同屏上限 50 是否过稀，可按观感微调；
+  - 极端密集片段下 `scrollLines`（6–16）与防重叠过滤的观感平衡，可按偏好微调；
   - TV 端焦点与遥控器交互（本 PoC 主要面向手机验证）；
   - 高级弹幕模式（如 mode 7）当前统一映射为滚动，未做专门支持；
   - 长时间播放下的内存与缓存线程表现。
