@@ -39,8 +39,12 @@ public class R2LDanmaku extends BaseDanmaku {
 
     protected long mLastTime;
 
+    /** 构造时记录共享的基准时长，避免重新 measure 时读到本条弹幕的独立时长。 */
+    private final long baseDuration;
+
     public R2LDanmaku(Duration duration) {
         this.duration = duration;
+        this.baseDuration = duration.value;
     }
 
     @Override
@@ -125,7 +129,16 @@ public class R2LDanmaku extends BaseDanmaku {
     public void measure(IDisplayer displayer, boolean fromWorkerThread) {
         super.measure(displayer, fromWorkerThread);
         mDistance = (int) (displayer.getWidth() + paintWidth);
-        mStepX = mDistance / (float) duration.value;
+        // 统一滚动像素速度：以「基准时长走完一屏」为准，与弹幕自身宽度无关。
+        // 否则长弹幕比短弹幕跑得快，后发的长弹幕会在中途追上前一条短弹幕；
+        // DFM 的碰撞检测只检查起点与终点两个时刻，会漏掉这种中途追尾。
+        float speed = displayer.getWidth() / (float) baseDuration;
+        mStepX = speed;
+        // 按统一速度给本条弹幕独立的存活时长，保证完整滚出屏幕后才消失。
+        long actualDuration = (long) (mDistance / speed);
+        if (duration.value != actualDuration) {
+            setDuration(new Duration(actualDuration));
+        }
         x = displayer.getWidth();
     }
 

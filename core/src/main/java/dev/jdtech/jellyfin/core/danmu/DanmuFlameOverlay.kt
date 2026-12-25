@@ -49,12 +49,12 @@ fun DanmuFlameOverlay(
             return@DisposableEffect onDispose {}
         }
         val fontSize = (BASE_FONT_SIZE * density * settings.fontSizeScale).coerceIn(12f, 144f)
-        // 按可视高度和当前字号动态计算行数上限，避免弹幕一多就铺满屏幕、糊成一团
+        // 按可视高度和当前字号动态计算行数上限：字号调大时行数自动减少，避免叠字
         val viewportHeight =
             parent.height.takeIf { it > 0 } ?: parent.resources.displayMetrics.heightPixels
-        val totalLines = (viewportHeight / (fontSize * 1.35f)).toInt().coerceAtLeast(4)
-        val fixedLines = 2
-        val scrollLines = ((totalLines - fixedLines * 2) * 0.55f).toInt().coerceIn(3, 8)
+        val totalLines = (viewportHeight / (fontSize * 1.2f)).toInt().coerceAtLeast(6)
+        val fixedLines = 3
+        val scrollLines = ((totalLines - fixedLines * 2) * 0.72f).toInt().coerceIn(6, 16)
         val danmakuContext =
             DanmakuContext.create().apply {
                 setScrollSpeedFactor(settings.speedScale)
@@ -76,9 +76,12 @@ fun DanmuFlameOverlay(
                         BaseDanmaku.TYPE_FIX_BOTTOM to fixedLines,
                     ),
                 )
-                setMaximumVisibleSizeInScreen(50)
+                // 0 = 关闭同屏数量限流。DFM 的 QuantityDanmakuFilter 不只限制条数，
+                // 还会在密集段按时间间隔强行丢弃滚动弹幕，导致观感过稀；
+                // 密度改由行数上限 + 防重叠过滤器控制。
+                setMaximumVisibleSizeInScreen(0)
                 setDuplicateMergingEnabled(true)
-                setDanmakuMargin((2f * density).toInt())
+                setDanmakuMargin(0)
             }
         val parser = CommentDanmakuParser(comments, settings, density, danmakuContext)
         val view =
