@@ -10,7 +10,9 @@
 
 基于 [Findroid](https://github.com/jarnedemeulemeester/findroid) 深度定制的第三方 Jellyfin 安卓客户端，在保留原版全部能力的基础上，**新增了播放弹幕、播放信息面板**等特性，并针对 ExoPlayer 和 mpv 两种播放内核做了优化。
 
-> **提示**：本分支（`danmu`）为个人定制版本，包名与原版保持一致（`dev.jdtech.jellyfin`），但签名不同，无法直接覆盖安装官方版。
+> **提示**：本项目为个人定制版本，包名与原版保持一致（`dev.jdtech.jellyfin`），但签名不同，无法直接覆盖安装官方版。
+>
+> **分支说明**：`danmu` 分支使用自研 Compose Canvas 弹幕渲染；`poc/danmaku-flame-master` 分支为 DanmakuFlameMaster 引擎替换的最小 PoC，分支改动详见 [README-DFM-PoC.md](README-DFM-PoC.md)。下文除特别注明外，以 `danmu` 分支为准。
 
 ## 目录
 
@@ -23,6 +25,7 @@
 - [从源码构建](#从源码构建)
 - [常见问题](#常见问题)
 - [致谢与许可](#致谢与许可)
+- [DFM PoC 分支说明](README-DFM-PoC.md)
 
 ## 新增特性
 
@@ -33,11 +36,11 @@
   1. 服务器安装了 [`jellyfin-plugin-danmu`](https://github.com/cxfksword/jellyfin-plugin-danmu) 插件时，通过 `/api/danmu/{itemId}/raw` 获取；
   2. 回退方案：读取视频所在目录中、被 Jellyfin 索引为媒体项的同名 `.xml` 文件。
 - **双播放内核支持**：ExoPlayer 与 mpv 均可用，弹幕只依赖 Media3 `Player` 接口。
-- **流畅渲染**：
+- **流畅渲染**（`danmu` 分支）：
   - 与屏幕刷新同步（`withFrameNanos`）逐帧推进，不阻塞解码；
   - 每条弹幕描边与填充复用同一个 Paint，减少绘制调用；
   - 屏蔽词过滤、轨道分配、文本测量只在设置变化时重算，帧循环内只做二分查找和绘制。
-- **智能防重叠**：参考 B 站的轨道分区策略——顶部固定、滚动、底部固定各占独立区域；轨道全忙时丢弃而非叠加，密集段落依然清晰；滚动弹幕仅在**完全离屏后**才释放轨道。
+- **智能防重叠**：`danmu` 分支参考 B 站的轨道分区策略——顶部固定、滚动、底部固定各占独立区域；轨道全忙时丢弃而非叠加，密集段落依然清晰；滚动弹幕仅在**完全离屏后**才释放轨道。`poc/danmaku-flame-master` 分支则由 DFM 的防重叠过滤器与动态行数上限实现。
 
 ### 播放信息面板
 
@@ -129,7 +132,7 @@
 | `findroid-v1.2.1-libre-x86_64.apk`      | x86 平板 / 模拟器   |
 | `findroid-v1.2.1-libre-x86.apk`         | 32 位 x86 模拟器   |
 
-TV 端文件名格式为 `tv-libre-<abi>-release.apk`。
+TV 端文件名格式为 `tv-libre-<abi>-release.apk`。`poc/danmaku-flame-master` 分支默认只产出 `findroid-v1.2.1-libre-arm64-v8a.apk`。
 
 > 不确定设备 ABI 可执行 `adb shell getprop ro.product.cpu.abi` 查询；普通手机选 `arm64-v8a` 即可。
 
@@ -167,7 +170,10 @@ keyPassword=<你的 key 密码>
 ### 构建命令
 
 ```bash
-# release（默认，已配置签名）
+# release（默认，已配置签名；仅打包 64 位 arm 手机版）
+gradle :app:phone:assembleLibreRelease -Pandroid.injected.build.abi=arm64-v8a
+
+# 如需 TV 或其他 ABI，可去掉 abi 参数后单独组装
 gradle :app:phone:assembleLibreRelease :app:tv:assembleLibreRelease
 
 # debug（供调试使用，包名带 .debug 后缀）
