@@ -19,6 +19,7 @@
 - [弹幕设置说明](#弹幕设置说明)
 - [播放信息面板](#播放信息面板)
 - [原版功能](#原版功能)
+- [项目范围](#项目范围)
 - [安装](#安装)
 - [从源码构建](#从源码构建)
 - [常见问题](#常见问题)
@@ -116,6 +117,10 @@
 - 媒体片段：跳过片头按钮、自动跳过
 - 安卓 TV 支持
 
+## 项目范围
+
+Findroid 刻意保持简单：只播放官方 Jellyfin 服务器上的电影和剧集，不做其他媒体类型。关于「将新增 / 可能新增 / 永不新增」的功能边界，见 [docs/scope.md](docs/scope.md) 与 [AGENTS.md](AGENTS.md)。
+
 ## 安装
 
 ### 下载 APK
@@ -145,7 +150,7 @@ TV 端文件名格式为 `tv-libre-<abi>-release.apk`。
 
 - JDK 21
 - Android SDK（compileSdk 37，build-tools 37.0.0）
-- Gradle 9.9（项目 wrapper）
+- Gradle 9.9.4（项目 wrapper）
 
 ### 签名配置
 
