@@ -5,11 +5,11 @@ import android.view.ViewGroup
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.platform.LocalDensity
 import dev.jdtech.jellyfin.models.DanmuComment
 import dev.jdtech.jellyfin.settings.domain.DanmuSettings
+import master.flame.danmaku.controller.DrawHandler
 import master.flame.danmaku.danmaku.model.BaseDanmaku
 import master.flame.danmaku.danmaku.model.DanmakuTimer
 import master.flame.danmaku.danmaku.model.IDanmakus
@@ -17,6 +17,9 @@ import master.flame.danmaku.danmaku.model.android.DanmakuContext
 import master.flame.danmaku.danmaku.model.android.Danmakus
 import master.flame.danmaku.danmaku.parser.BaseDanmakuParser
 import master.flame.danmaku.ui.widget.DanmakuView
+
+/** 与自研渲染层保持一致的基准字号（sp 概念，按屏幕密度换算为 px）。 */
+private const val BASE_FONT_SIZE = 25f
 
 /**
  * 用 DanmakuFlameMaster 渲染弹幕的 PoC 叠加层。
@@ -34,15 +37,23 @@ fun DanmuFlameOverlay(
     positionProvider: () -> Long,
     settings: DanmuSettings,
 ) {
-    var danmakuView by remember(container) { mutableStateOf<DanmakuView?>(null) }
+    val density = LocalDensity.current.density
+    val currentPositionProvider by rememberUpdatedState(positionProvider)
 
-    // 创建原生 DanmakuView 并挂到播放器内容帧中，不参与 Compose 的指针事件分发
-    DisposableEffect(container) {
+    // 数据或设置变化时创建全新的 DanmakuView：
+    // DFM 的 DanmakuView 在 hide()/release() 后内部 mDanmakuVisible、quitFlag 等状态不能安全复用，
+    // 复用旧实例再 prepare 会导致 SHOW_DANMAKUS 消息被 start() 清掉，弹幕永久不显示。
+    DisposableEffect(container, comments, settings, density) {
         val parent = container
-        if (parent == null) {
-            danmakuView = null
+        if (parent == null || !settings.enabled || comments.isEmpty()) {
             return@DisposableEffect onDispose {}
         }
+        val danmakuContext =
+            DanmakuContext.create().apply {
+                setScrollSpeedFactor(settings.speedScale)
+                setDanmakuTransparency(settings.opacity)
+            }
+        val parser = CommentDanmakuParser(comments, settings, density, danmakuContext)
         val view =
             DanmakuView(parent.context).apply {
                 layoutParams =
@@ -53,59 +64,44 @@ fun DanmuFlameOverlay(
                 // 不拦截触摸，让 ExoPlayer 控制栏与手势照常工作
                 isClickable = false
                 isFocusable = false
-                visibility = View.GONE
+                visibility = View.VISIBLE
+                // 等 DFM 的 PREPARE 完成（drawTask 与 mReady 就绪）后再启动绘制循环，
+                // 避免 start() 中的 removeCallbacksAndMessages(null) 清掉尚未处理的 PREPARE 消息
+                setCallback(
+                    object : DrawHandler.Callback {
+                        override fun prepared() {
+                            post { start(0L) }
+                        }
+
+                        override fun updateTimer(timer: DanmakuTimer) = Unit
+
+                        override fun danmakuShown(danmaku: BaseDanmaku) = Unit
+
+                        override fun drawingFinished() = Unit
+                    },
+                )
             }
         parent.addView(view)
-        danmakuView = view
-        onDispose {
-            danmakuView = null
-            parent.removeView(view)
-            view.release()
-        }
-    }
-
-    // 弹幕数据或设置变化时重建 DFM 绘制任务
-    DisposableEffect(danmakuView, comments, settings) {
-        val view = danmakuView
-        if (view == null || !settings.enabled || comments.isEmpty()) {
-            view?.visibility = View.GONE
-            return@DisposableEffect onDispose {}
-        }
-        val danmakuContext =
-            DanmakuContext.create().apply {
-                setScrollSpeedFactor(settings.speedScale)
-                setScaleTextSize(settings.fontSizeScale)
-                setDanmakuTransparency(settings.opacity)
-            }
-        val parser = CommentDanmakuParser(comments, settings, danmakuContext)
-        view.visibility = View.VISIBLE
         view.prepare(parser, danmakuContext)
         // 必须先 prepare 再设置偏移：prepare 之前 handler 为空，setOffsetTime 会被忽略
         view.setOffsetTime((settings.timeOffsetSeconds * 1000).toInt())
         view.show()
-        // 关键：start 才会进入 DrawHandler 的 RESUME/UPDATE 绘制循环并启动缓存线程，
-        // 仅调用 prepare + show 时 DFM 不会渲染任何弹幕
-        view.start(0L)
 
-        onDispose {
-            view.hide()
-            view.release()
-            view.visibility = View.GONE
-        }
-    }
-
-    // 每帧把播放器位置写入 DFM 的静态时间源，弹幕即跟随视频时间轴
-    DisposableEffect(danmakuView, positionProvider) {
-        val view = danmakuView ?: return@DisposableEffect onDispose {}
+        // 每帧把播放器位置写入 DFM 的静态时间源，弹幕即跟随视频时间轴
         val updater =
             object : Runnable {
                 override fun run() {
-                    DanmakuTimer.videoTime = positionProvider()
+                    DanmakuTimer.videoTime = currentPositionProvider()
                     view.postDelayed(this, 16L)
                 }
             }
         view.post(updater)
-        onDispose { view.removeCallbacks(updater) }
+
+        onDispose {
+            view.removeCallbacks(updater)
+            parent.removeView(view)
+            view.release()
+        }
     }
 }
 
@@ -113,6 +109,7 @@ fun DanmuFlameOverlay(
 private class CommentDanmakuParser(
     private val comments: List<DanmuComment>,
     private val settings: DanmuSettings,
+    private val density: Float,
     context: DanmakuContext,
 ) : BaseDanmakuParser() {
     init {
@@ -126,6 +123,9 @@ private class CommentDanmakuParser(
         val result = Danmakus()
         // 复用 DFM context 内部的 factory，其构造器是 protected，无法自行 new。
         val factory = mContext.mDanmakuFactory
+        // 与自研实现一致：忽略 XML 每条弹幕的字号，使用统一基准字号乘以用户倍率。
+        // DFM 的 textSize 是像素值，必须乘屏幕密度，否则默认 0.5 倍时只有约 12px，几乎看不见。
+        val fontSize = (BASE_FONT_SIZE * density * settings.fontSizeScale).coerceIn(12f, 144f)
         for (comment in comments) {
             // 与自研渲染层保持一致：屏蔽词在构建 DFM 数据时过滤，不占用绘制时间。
             if (settings.isBlocked(comment.text)) continue
@@ -138,8 +138,7 @@ private class CommentDanmakuParser(
                 }
             val item = factory.createDanmaku(type, mContext) ?: continue
             item.time = (comment.time * 1000).toLong()
-            // 与自研实现一致：忽略 XML 每条弹幕的字号，统一用 B 站标准字号作基准。
-            item.textSize = 25f
+            item.textSize = fontSize
             item.textColor = comment.color.toInt()
             item.textShadowColor =
                 if (comment.color.toInt() == android.graphics.Color.BLACK) {
